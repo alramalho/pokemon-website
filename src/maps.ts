@@ -1,0 +1,291 @@
+/**
+ * Every map is a grid of 16×16 tiles written as text: one character per tile.
+ * What each character looks like, and whether it blocks the player, is defined
+ * per tileset in tiles.ts. Everything that *happens* on a map is listed next to
+ * its rows:
+ *
+ *   warps  – step on this tile and you are moved to another map. A warp also
+ *            makes its tile walkable, which is how doors and stairs work.
+ *   talk   – press Z while facing this tile to read some text
+ *   npcs   – characters standing on the map (they block and can be talked to);
+ *            one with a `game` asks if you want to play it after their lines
+ *   props  – trees, lamps, benches…: sprites you can walk behind (see props.ts)
+ *   look   – text for every tile of one kind, or every prop of one kind
+ *   tram   – the row with the tram rails, if a tram runs here
+ *
+ * Coordinates are in tiles, counted from the top-left corner (0, 0).
+ */
+import type { PropName } from './props';
+import type { TilesetName } from './tiles';
+
+export type Facing = 'up' | 'down' | 'left' | 'right';
+export type MapId = 'bedroom' | 'living' | 'largo';
+
+export interface Warp { x: number; y: number; to: MapId; toX: number; toY: number; facing: Facing }
+export interface Talk { x: number; y: number; lines: string[] }
+export interface Npc { x: number; y: number; facing: Facing; sprite: string; lines: string[]; game?: 'sueca' }
+/** A prop, placed by its top-left tile. `lines` overrides the map's `look` text for it; `flip` mirrors it. */
+export interface Prop { x: number; y: number; sprite: PropName; lines?: string[]; flip?: boolean }
+
+export interface GameMap {
+  name: string;
+  tileset: TilesetName;
+  ground: string; // the tile under everything, shown around objects with see-through edges
+  rows: string[];
+  warps: Warp[];
+  talk: Talk[];
+  npcs: Npc[];
+  props?: Prop[];
+  look: Record<string, string[]>;
+  tram?: { row: number };
+}
+
+// Indoors:  # wall  w wall base  _ floor  o rug  W window  k clock  U/D stairs up/down
+//           c PC  b bed  K kitchen  d table  M doormat
+// Town:     = calçada  # asphalt  y garden wall  % hedge  r/R/h rooftops  n sign
+//           Mosteiro: V convent wing  X colonnade  Z church  Q cloister  M/L east wing roof/end
+//                     N colonnade round the corner  w convent wall  E gate  g convent lawn
+//           p flower bed
+//           buildings with doors: H home  W work  A arts  K Câmara (Amigos do Chapim)  F café
+//           without: a b c o d l t u s v (see tiles.ts)
+
+export const MAPS: Record<MapId, GameMap> = {
+  bedroom: {
+    name: "ALEX'S ROOM",
+    tileset: 'interior',
+    ground: '_',
+    rows: [
+      '#c#W###kDDD',
+      'wcwWwwwkDDD',
+      '_c_________',
+      '________bbb',
+      '__ooo___bbb',
+      '__ooo______',
+      '__ooo______',
+      '___________',
+    ],
+    warps: [{ x: 9, y: 1, to: 'living', toX: 1, toY: 2, facing: 'down' }],
+    talk: [{ x: 1, y: 1, lines: ['The PC is on.', 'A place for ideas and experiments.'] }],
+    npcs: [],
+    look: {
+      b: ['A familiar bed. There is always time for one more idea.'],
+      k: ["It's a clock. It says it's a good time to go outside."],
+      W: ['The sun is shining over the lake.'],
+    },
+  },
+
+  living: {
+    name: 'LIVING ROOM',
+    tileset: 'interior',
+    ground: '_',
+    rows: [
+      'UUU#W#k#####',
+      'UUUwWwkKKKKK',
+      '_______KKKKK',
+      '____________',
+      '_dddddd_____',
+      '_dddddd_____',
+      '_dddddd_____',
+      '____________',
+      '______MM____',
+    ],
+    warps: [
+      { x: 1, y: 1, to: 'bedroom', toX: 9, toY: 2, facing: 'down' },
+      { x: 6, y: 8, to: 'largo', toX: 18, toY: 35, facing: 'down' },
+      { x: 7, y: 8, to: 'largo', toX: 18, toY: 35, facing: 'down' },
+    ],
+    talk: [],
+    npcs: [
+      {
+        x: 9, y: 5, facing: 'left', sprite: 'mom',
+        lines: ["MOM: Oh, you're up! It's a lovely day.", 'MOM: Why not take a walk down to the lake?'],
+      },
+    ],
+    look: {
+      K: ['The fridge is full of snacks.'],
+      d: ['A table with space for another conversation.'],
+      W: ['The sun is shining over the lake.'],
+      k: ["It's a clock. It says it's a good time to go outside."],
+    },
+  },
+
+  // Largo D. Dinis, after Alex's sketch. The Mosteiro closes the top right in a U: its church
+  // rounding out into the square, the convent wing behind with its colonnade turning the
+  // corner, the east wing coming forward. The statue of the Rainha Santa Isabel stands at
+  // the mouth of the U, and under the east wing a lane runs to the closed gate of the
+  // convent's garden. The café sits by the
+  // church. The walled garden with the gazebo, the plane trees and the sueca table is on the
+  // left of the square, with a narrow lane of parked cars beyond its wall; the square is open
+  // in front of the Mosteiro, and opens onto the street between home and the houses by work.
+  // Arts and the Câmara face the Memorial in their little plaza, bottom left; home and work open onto the street,
+  // which carries on past both edges of the map.
+  largo: {
+    name: 'LARGO D. DINIS',
+    tileset: 'town',
+    ground: '=',
+    rows: [
+      'RRRRRrrrrrRRRRRrrrrhrrRRRRRrrrrrRRRRRrrrrrRRRRRrrrr',
+      'rrrhrrrrrrrrrrrrrrrrrrhrrrrrrrrrrrrrrrrhrrrrrhrrrrr',
+      'rrrrrRRRRRrrrrrRRRRRRRrrrhrRRRrrrrrrrQQQQQQQQQrRRRR',
+      'rrrrrrrrrhrrrrrrrrrrrrrrrrrrhrrrrrrrrQQQQQQQQQrrrrr',
+      'RRRRRrrrrrRRRRRrrrrrrrRRRRRrrrrrrrrrrQQQQQQQQQRrrrr',
+      'rrrrrrrrrrrrrrrrrhrrrrrrrrrrrrrrrrrrrQQQQQQQQQrrrrr',
+      'rhrrrRRRRRrrrrrRRRRRRRrrrrrRRRrrrrrrrQQQQQQQQQrRRRR',
+      'rrrrhrrrrrrrrrrrrrrrrrrhrrrrrrrrrrrrrQQQQQQQQQhrrrr',
+      'RRRRRrrhrrRRRRRrrrrrrrRRRRRrrrrrRRRRRrrrrrMMMMRrrhr',
+      'rrrrrrrrrrhrrccoooFFFFFFrrrrZZZZZZZrrrrrrrMMMMggggg',
+      'rrrrrRRRRRrrrccoooFFFFFFVVVVZZZZZZZVVXXXXJMMMMggggg',
+      'rrrrrrrrrrrrrccoooFFFFFFVVVVZZZZZZZVVXXXXJMMMMggggg',
+      'RRRRRrrrrrRRRccoooFFFFFFVVVVZZZZZZZVVXXXXJMMMMggggg',
+      'rrrrrhrrrrrrrccoooFFFFFFVVVVZZZZZZZVVXXXXJMMMMggggg',
+      'rrrrroooaaall=##============ZZZZZZZ======NLLLLggggg',
+      'rrrrroooaaall=##============ZZZZZZZ======NLLLLggggg',
+      'RRRRRoooaaall=##=yyyyyyyy===ZZZZZZZ======NLLLLggggg',
+      'hrrrroooaaall=##=y%====%yyy==============NLLLLggggg',
+      'rrrhroooaaall=##=y========y==============NLLLLggggg',
+      'rrrrrsssooocc=##=y======ppy==============pppppwgggg',
+      'RRRRRsssooocc=##=y======ppy==============pppppwgggg',
+      'rrrrrsssooocc=##=y========y===================Egggg',
+      'rrrrrsssooocc=##=y============================Egggg',
+      'rhrrrsssooocc=##=y========y==============pppppwgggg',
+      'RRRRRAAAAdddd=##=y========y==============pppppwgggg',
+      'rrrrrAAAAdddd=##=y========y==============pppppwgggg',
+      'rrrrrAAAAdddd=##=y==============aaaddddoooWWWWccsss',
+      'KKKKKAAAAdddd=##=y========y=====aaaddddoooWWWWccsss',
+      'KKKKKAAAAdddd=##=yyy==yyy=y=====aaaddddoooWWWWccsss',
+      'KKKKK=========##================aaaddddoooWWWWccsss',
+      'KKKKK=========##=HHHooosss======aaaddddoooWWWWccsss',
+      'KKKKK=========##=HHHooosss=========================',
+      'KKKKK=========##=HHHooosss=========================',
+      'KKKKK=========##=HHHooosss=========================',
+      '==============##=HHHooosss=========================',
+      '###################################################',
+      '###################################################',
+      '===================================================',
+      'aaallooosssccvvddddaaavvooollddddaaaccddddooocclldd',
+      'aaallooosssccvvddddaaavvooollddddaaaccddddooocclldd',
+      'aaallooosssccvvddddaaavvooollddddaaaccddddooocclldd',
+      'aaallooosssccvvddddaaavvooollddddaaaccddddooocclldd',
+      'aaallooosssccvvddddaaavvooollddddaaaccddddooocclldd',
+    ],
+    warps: [{ x: 18, y: 34, to: 'living', toX: 6, toY: 7, facing: 'up' }],
+    talk: [
+      { x: 43, y: 30, lines: ['WORK', 'Opening soon!'] },
+      { x: 6, y: 28, lines: ['ARTS', 'Opening soon!'] },
+      { x: 2, y: 33, lines: ['CÂMARA MUNICIPAL', 'AMIGOS DO CHAPIM', 'Opening soon!'] },
+      { x: 21, y: 13, lines: ['CAFÉ', 'Closed. Back in 5 minutes.'] },
+      ...[21, 22].map((y) => ({ x: 46, y, lines: ['The gate is locked.', 'Through the bars: the convent\'s garden, and a cat asleep on the path.'] })),
+    ],
+    npcs: [
+      // Four old men deep in a game of sueca, under the plane trees. ZÉ's back is
+      // killing him: talk to him and he'll let you take his seat (SuecaScene.ts).
+      { x: 20, y: 23, facing: 'down', sprite: 'old-beard', lines: ['TÓNI: Shh! I\'m counting trumps.'] },
+      { x: 21, y: 24, facing: 'left', sprite: 'old-grey', lines: ['MANEL: Sueca is serious business, rapaz.', 'MANEL: Sixty-one points, or it doesn\'t count!'] },
+      {
+        x: 20, y: 25, facing: 'up', sprite: 'old-cap', game: 'sueca',
+        lines: ['ZÉ: Ai, my back... I\'ve been sat at this table since lunch.', 'ZÉ: You, rapaz! Do you play sueca? Take my seat for a hand?'],
+      },
+      { x: 19, y: 24, facing: 'right', sprite: 'old-bald', lines: ['QUIM: Sorry, we\'re four already. Sueca only takes four.', 'QUIM: Though ZÉ won\'t stop moaning about his back...'] },
+      { x: 39, y: 21, facing: 'left', sprite: 'grandma', lines: ['Bom dia! The Mosteiro is lovely in the morning light.'] },
+    ],
+    props: [
+      // The garden: gazebo, plane trees, benches, the card table.
+      { x: 19, y: 17, sprite: 'gazebo' },
+      { x: 17, y: 20, sprite: 'plane' },
+      { x: 21, y: 20, sprite: 'plane' },
+      { x: 17, y: 24, sprite: 'plane' },
+      { x: 21, y: 24, sprite: 'plane' },
+      { x: 20, y: 24, sprite: 'table', lines: ['Cards everywhere. Someone is winning, someone is not.'] },
+      { x: 18, y: 27, sprite: 'bench' },
+      { x: 22, y: 27, sprite: 'bench' },
+      { x: 18, y: 19, sprite: 'shrub' },
+      { x: 23, y: 19, sprite: 'shrub' },
+      // Along the garden's east side: a clipped bush in its bed, a lamp, shrubs.
+      { x: 24, y: 19, sprite: 'bush' },
+      { x: 25, y: 24, sprite: 'lamp' },
+      { x: 24, y: 27, sprite: 'shrub' },
+      // The Rainha Santa Isabel, at the mouth of the Mosteiro's U.
+      {
+        x: 37, y: 16, sprite: 'statue', lines: [
+          'RAINHA SANTA ISABEL',
+          'Queen Isabel, wife of King D. Dinis, who founded this Mosteiro in 1295.',
+          'One cold January morning she slipped out with bread for the poor, hidden in the lap of her skirts.',
+          'The King stopped her at the gate. "What are you carrying, my lady?"',
+          '"Roses, my lord." She opened her skirts, and out fell roses. In January.',
+          'They say D. Dinis often rode out this way, to visit the ladies of the valley.',
+          '"Então ide vê-las, senhor!" said the Queen. Well then, go and see them.',
+          'Ide vê-las... Odivelas. And that, they say, is how the town got its name.',
+          'D. Dinis lies buried inside the Mosteiro to this day.',
+        ],
+      },
+      // The lane under the east wing to the convent gate: a flower bed on either side, and a
+      // lamp on the pavement at each corner where it opens onto the square.
+      { x: 41, y: 19, sprite: 'bush' },
+      { x: 43, y: 20, sprite: 'shrub' },
+      { x: 41, y: 23, sprite: 'orange' },
+      { x: 43, y: 23, sprite: 'bust' },
+      { x: 44, y: 25, sprite: 'shrub' },
+      { x: 40, y: 19, sprite: 'lamp' },
+      { x: 40, y: 23, sprite: 'lamp' },
+      // The convent's garden beyond the wall.
+      { x: 47, y: 10, sprite: 'jacaranda' },
+      { x: 47, y: 15, sprite: 'cedar' },
+      { x: 49, y: 19, sprite: 'orange' },
+      { x: 48, y: 23, sprite: 'orange' },
+      // The cloister's two trees.
+      { x: 39, y: 3, sprite: 'orange' },
+      { x: 43, y: 3, sprite: 'orange' },
+      // The café's tables outside.
+      { x: 19, y: 14, sprite: 'cafe-table' },
+      { x: 23, y: 14, sprite: 'cafe-table' },
+      // The square.
+      { x: 28, y: 17, sprite: 'lamp' },
+      // A car parked along the lane, half up on the pavement.
+      { x: 13, y: 21, sprite: 'car-top-punto-red' },
+      // A few cars along the street, at uneven gaps; the blue one with the surfboard is by the front door.
+      { x: 3, y: 34, sprite: 'car-106' },
+      { x: 19, y: 33, sprite: 'car-surf' },
+      { x: 29, y: 34, sprite: 'car-punto', flip: true },
+      // The Memorial in the little plaza by the Câmara, and lamps along the street.
+      { x: 8, y: 30, sprite: 'memorial' },
+      { x: 11, y: 32, sprite: 'lamp' },
+      { x: 28, y: 32, sprite: 'lamp' },
+    ],
+    look: {
+      memorial: ['MEMORIAL DE ODIVELAS', 'Old stone arches, older than any house on the square.'],
+      Z: ['The apse of the Mosteiro\'s church, and its chapels.', 'Its stones are streaked dark with centuries of rain.'],
+      N: ['The colonnade turns the corner here, cool and quiet.'],
+      J: ['MOSTEIRO DE ODIVELAS', 'The colonnade is cool and quiet. The doors are shut.'],
+      g: ['The convent\'s garden, behind its wall.'],
+      jacaranda: ['A jacaranda. In June it turns the whole garden purple.'],
+      V: ['The long white wing of the old convent.'],
+      X: ['MOSTEIRO DE ODIVELAS', 'The colonnade is cool and quiet. The doors are shut.'],
+      M: ['The roof of the Mosteiro\'s east wing.'],
+      L: ['The east wing of the Mosteiro.', 'Blue-and-white azulejos, cool to the touch even in August.'],
+      w: ['The convent\'s garden wall. Trees peep over the top.'],
+      p: ['A flower bed, with a kerb of old bricks.'],
+      bush: ['A bush, clipped round as a ball.'],
+      shrub: ['An oleander, flowering pink.'],
+      cedar: ['A cedar, dark and tall. It smells of Christmas.'],
+      bust: ['A bronze bust on a white pillar, keeping an eye on the gate.'],
+      orange: ['An orange tree. The oranges are bitter: they\'re for looking at.'],
+      lamp: ['A street lamp, the old Lisbon kind.'],
+      y: ['The garden wall, painted yellow, with its wavy top.'],
+      gazebo: ['The gazebo. On summer evenings there is music here.'],
+      plane: ['A plane tree, its bark peeling in pale patches.'],
+      bench: ['A bench in the shade. A good spot to watch the square.'],
+      'car-surf': ['A blue car with a surfboard strapped to the roof.', 'There is still sand on the mats.'],
+      'car-silver-green': ['A green car with a dent in the door. Nobody knows whose.'],
+      'car-punto-cream': ['A cream-coloured car with a crocheted cushion on the back seat.'],
+      'car-punto': ['A silver car. There is a newspaper on the dashboard from last week.'],
+      'car-106': ['A little red Peugeot, older than you are.'],
+      'car-106-yellow': ['A yellow Peugeot, polished every Sunday.'],
+      'car-top-silver': ['A silver car, parked half on the pavement like everyone else.'],
+      'car-top-silver-white': ['A white car, parked half on the pavement.', 'The mirror is folded in, just in case.'],
+      'car-top-punto': ['A silver car. Someone has written LAVA-ME in the dust.'],
+      'car-top-punto-red': ['A red car, parked half on the pavement.'],
+      'cafe-table': ['A café table. Someone left half a bica.'],
+      '%': ['A neatly clipped hedge.'],
+    },
+  },
+};

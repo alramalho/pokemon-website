@@ -1,0 +1,351 @@
+import Phaser from 'phaser';
+import { NPC_SHEET, PLAYER_SHEET, sliceNpcs, slicePlayer } from './characters';
+import { isHeld, takePresses, TURBO, type Button } from './controls';
+import { Dialogue, TEXT_STYLE } from './Dialogue';
+import LISBON from './lisbon-sheet.json';
+import { MAPS, type Facing, type GameMap, type MapId, type Npc, type Prop } from './maps';
+import { propFootprint } from './props';
+import { RULES } from './sueca';
+import { buildTiles, SHEET_FILES, TILE, type SheetLayout, type SheetName } from './tiles';
+import { Tram } from './Tram';
+
+const STEP_MS = 240; // time to walk one tile
+const BUMP_MS = 360; // walking into a wall
+const TURN_MS = 90; // a quick tap from standing only turns you around
+
+const DELTA: Record<Facing, [number, number]> = {
+  up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0],
+};
+const OPPOSITE: Record<Facing, Facing> = { up: 'down', down: 'up', left: 'right', right: 'left' };
+
+interface Spawn { mapId: MapId; x: number; y: number; facing: Facing }
+const START: Spawn = { mapId: 'bedroom', x: 5, y: 4, facing: 'down' };
+
+/**
+ * One scene runs every map. Walking through a door or down the stairs
+ * restarts this scene with a different map and starting tile.
+ *
+ * The player lives on the tile grid: `tx, ty` is the tile they stand on, and
+ * the sprite only slides between tiles for the walking animation.
+ */
+export class WorldScene extends Phaser.Scene {
+  private map!: GameMap;
+  private solid: boolean[][] = [];
+  private player!: Phaser.GameObjects.Sprite;
+  private npcs: { npc: Npc; sprite: Phaser.GameObjects.Sprite }[] = [];
+  private props: { prop: Prop; sprite: Phaser.GameObjects.Image; area: Phaser.Geom.Rectangle; fade: boolean }[] = [];
+  private propFeet = new Set<string>(); // "x,y" of every tile a prop blocks
+  private tram?: Tram;
+  private dialogue!: Dialogue;
+
+  private tx = 0;
+  private ty = 0;
+  private facing: Facing = 'down';
+  private target?: [number, number]; // the tile being walked into, mid-step
+  private moving = false; // mid-step: ignore input until the step ends
+  private walking = false; // holding a direction since the last step
+  private leaving = false; // fading out to another map
+  private nextFoot = 1;
+  private turnUntil = 0;
+  private clock = 0; // ms of game time; runs TURBO times faster while Space is held
+  private turboBadge!: Phaser.GameObjects.Text;
+
+  constructor() {
+    super('world');
+  }
+
+  preload() {
+    // Phaser loads these once; restarting the scene for another map reuses them.
+    for (const [name, file] of Object.entries(SHEET_FILES)) this.load.image(name, file);
+    this.load.image('player', PLAYER_SHEET);
+    this.load.image('npcs', NPC_SHEET);
+  }
+
+  create(data: Partial<Spawn>) {
+    const firstVisit = !data.mapId;
+    const spawn = { ...START, ...data };
+    this.map = MAPS[spawn.mapId];
+
+    // A restarted scene keeps its fields, so reset the per-map state.
+    this.moving = this.walking = this.leaving = false;
+    this.target = undefined;
+    this.npcs = [];
+    this.props = [];
+    this.propFeet.clear();
+    this.tram = undefined;
+
+    if (!this.textures.exists('mom')) {
+      slicePlayer(this);
+      sliceNpcs(this);
+      // Name every piece of the Lisbon sheet, so props and the tram can be drawn from it.
+      const lisbon = this.textures.get('lisbon');
+      for (const [name, [x, y, w, h]] of Object.entries(LISBON)) lisbon.add(name, 0, x * TILE, y * TILE, w * TILE, h * TILE);
+    }
+
+    // 1. Ground: turn the text rows into tile numbers and hand them to Phaser. Every sheet is
+    //    added to the tilemap, numbered one after another, so a map can mix tiles from any of them.
+    const layout = {} as SheetLayout;
+    let firstIndex = 0;
+    for (const name of Object.keys(SHEET_FILES) as SheetName[]) {
+      const image = this.textures.get(name).getSourceImage();
+      const columns = image.width / TILE;
+      layout[name] = { firstIndex, columns };
+      firstIndex += columns * (image.height / TILE);
+    }
+    const { ground, objects, solid } = buildTiles(this.map.tileset, this.map.rows, this.map.ground, layout);
+    this.solid = solid;
+    let tilemap!: Phaser.Tilemaps.Tilemap;
+    for (const data of [ground, objects]) {
+      tilemap = this.make.tilemap({ data, tileWidth: TILE, tileHeight: TILE });
+      const tilesets = Object.entries(layout).map(([name, sheet]) =>
+        tilemap.addTilesetImage(name, name, TILE, TILE, 0, 0, sheet.firstIndex)!);
+      tilemap.createLayer(0, tilesets, 0, 0);
+    }
+
+    // 2. Props and characters stand on top of the ground. Everything is drawn in order of how
+    //    far down the screen it stands, so you pass behind a tree and in front of its trunk.
+    for (const prop of this.map.props ?? []) {
+      const foot = propFootprint(prop.sprite, prop.x, prop.y);
+      const sprite = this.add.image(prop.x * TILE, prop.y * TILE, 'lisbon', prop.sprite)
+        .setOrigin(0, 0)
+        .setFlipX(prop.flip ?? false)
+        .setDepth(foot.bottom + 0.5);
+      foot.blocked.forEach(([x, y]) => this.propFeet.add(`${x},${y}`));
+      this.props.push({ prop, sprite, fade: foot.fade, area: new Phaser.Geom.Rectangle(prop.x, prop.y, foot.width, foot.height) });
+    }
+    if (this.map.tram) {
+      const occupied = (x: number, y: number) =>
+        (x === this.tx && y === this.ty) || (this.target?.[0] === x && this.target?.[1] === y)
+        || this.npcs.some(({ npc }) => npc.x === x && npc.y === y);
+      this.tram = new Tram(this, this.map.tram.row, this.map.rows[0].length * TILE, occupied, TEXT_STYLE);
+    }
+
+    for (const npc of this.map.npcs) {
+      const sprite = this.add.sprite(0, 0, npc.sprite).setOrigin(0.5, 1);
+      this.placeOnTile(sprite, npc.x, npc.y);
+      this.pose(sprite, npc.facing, 0);
+      this.npcs.push({ npc, sprite });
+    }
+    this.player = this.add.sprite(0, 0, 'player').setOrigin(0.5, 1);
+    this.tx = spawn.x;
+    this.ty = spawn.y;
+    this.facing = spawn.facing;
+    this.placeOnTile(this.player, this.tx, this.ty);
+    this.pose(this.player, this.facing, 0);
+
+    // 3. Camera: small rooms sit centred on black; bigger maps scroll with the player.
+    const camera = this.cameras.main;
+    const width = tilemap.widthInPixels;
+    const height = tilemap.heightInPixels;
+    if (width <= camera.width && height <= camera.height) {
+      camera.centerOn(width / 2, height / 2);
+    } else {
+      camera.setBounds(0, 0, width, height);
+      camera.startFollow(this.player, true);
+      camera.setFollowOffset(0, TILE / 2);
+    }
+    camera.fadeIn(200, 0, 0, 0);
+
+    // 4. Interface drawn above the world.
+    this.dialogue = new Dialogue(this);
+    this.turboBadge = this.add.text(this.cameras.main.width - 4, 3, '>> x' + TURBO, { ...TEXT_STYLE, color: '#f8f8f8', shadow: { offsetX: 1, offsetY: 1, color: '#383850', fill: true } })
+      .setOrigin(1, 0)
+      .setScrollFactor(0)
+      .setDepth(1000)
+      .setVisible(false);
+    this.showMapName(this.map.name);
+
+    if (firstVisit) {
+      this.dialogue.open(['Welcome! Walk with the arrow keys.', 'Press Z to look at things and talk.', 'Hold Space to go faster.']);
+    }
+  }
+
+  update(_time: number, realDelta: number) {
+    // Turbo: speed up the scene's timers and tweens (walking, typing, bumps) and our own clock.
+    const speed = isHeld('fast') ? TURBO : 1;
+    this.time.timeScale = speed;
+    this.tweens.timeScale = speed;
+    this.turboBadge.setVisible(speed > 1);
+    const delta = realDelta * speed;
+    this.clock += delta;
+    const time = this.clock;
+    this.tram?.update(delta);
+    this.fadePropsInFront();
+
+    // Take presses every frame, so a press made mid-step isn't replayed afterwards.
+    const pressed = takePresses();
+    const action = pressed.has('a');
+    if (this.leaving) return;
+
+    if (this.dialogue.isOpen) {
+      this.dialogue.input(pressed);
+      return;
+    }
+    if (this.moving) return;
+    if (action) {
+      this.interact();
+      return;
+    }
+
+    const direction = this.chosenDirection(pressed);
+    if (!direction) {
+      this.walking = false;
+      return;
+    }
+    if (direction !== this.facing && !this.walking) {
+      this.facing = direction;
+      this.pose(this.player, direction, 0);
+      this.turnUntil = time + TURN_MS;
+      return;
+    }
+    if (time < this.turnUntil) return;
+    this.step(direction);
+  }
+
+  private step(direction: Facing) {
+    const [dx, dy] = DELTA[direction];
+    const x = this.tx + dx;
+    const y = this.ty + dy;
+    const foot = this.nextFoot;
+    this.nextFoot = foot === 1 ? 2 : 1;
+    this.facing = direction;
+    this.walking = true;
+    this.moving = true;
+    this.pose(this.player, direction, foot);
+
+    if (this.isBlocked(x, y)) {
+      // Walk in place, like bumping into a wall in the originals.
+      this.time.delayedCall(BUMP_MS / 2, () => this.pose(this.player, direction, 0));
+      this.time.delayedCall(BUMP_MS, () => { this.moving = false; });
+      return;
+    }
+
+    this.player.setDepth(Math.max(this.ty, y));
+    this.target = [x, y];
+    this.tweens.add({
+      targets: this.player,
+      x: this.player.x + dx * TILE,
+      y: this.player.y + dy * TILE,
+      duration: STEP_MS,
+      onUpdate: (tween) => {
+        if (tween.progress >= 0.5) this.pose(this.player, direction, 0);
+      },
+      onComplete: () => {
+        this.tx = x;
+        this.ty = y;
+        this.target = undefined;
+        this.player.setDepth(y);
+        this.moving = false;
+        const warp = this.map.warps.find((w) => w.x === x && w.y === y);
+        if (warp) this.goTo({ mapId: warp.to, x: warp.toX, y: warp.toY, facing: warp.facing });
+      },
+    });
+  }
+
+  private isBlocked(x: number, y: number) {
+    if (this.solid[y]?.[x] === undefined) return true; // off the map
+    if (this.map.warps.some((w) => w.x === x && w.y === y)) return false; // doors and stairs
+    return this.solid[y][x]
+      || this.propFeet.has(`${x},${y}`)
+      || (this.tram?.covers(x, y) ?? false)
+      || this.npcs.some(({ npc }) => npc.x === x && npc.y === y);
+  }
+
+  /** Trees and the like turn see-through while the player stands behind them. */
+  private fadePropsInFront() {
+    for (const { sprite, area, fade } of this.props) {
+      if (!fade) continue;
+      const behind = area.contains(this.tx + 0.5, this.ty + 0.5) && this.ty < area.bottom - 1;
+      sprite.setAlpha(behind ? 0.55 : 1);
+    }
+  }
+
+  /** Z: talk to whoever or whatever is on the tile the player faces. */
+  private interact() {
+    const [dx, dy] = DELTA[this.facing];
+    const x = this.tx + dx;
+    const y = this.ty + dy;
+
+    const person = this.npcs.find(({ npc }) => npc.x === x && npc.y === y);
+    if (person) {
+      this.pose(person.sprite, OPPOSITE[this.facing], 0);
+      if (person.npc.game === 'sueca') this.offerSueca(person.npc.lines);
+      else this.dialogue.open(person.npc.lines);
+      return;
+    }
+    const prop = this.props.find(({ prop }) =>
+      propFootprint(prop.sprite, prop.x, prop.y).blocked.some(([bx, by]) => bx === x && by === y))?.prop;
+    const lines = this.map.talk.find((t) => t.x === x && t.y === y)?.lines
+      ?? (prop && (prop.lines ?? this.map.look[prop.sprite]))
+      ?? this.map.look[this.map.rows[y]?.[x] ?? ''];
+    if (lines) this.dialogue.open(lines);
+  }
+
+  /** ZÉ offers you his seat at the card table. */
+  private offerSueca(lines: string[]) {
+    this.dialogue.ask(lines, ['Sure!', 'How to play?', 'No thanks'], (choice) => {
+      if (choice === 0) {
+        this.dialogue.open(['ZÉ: Obrigado! TÓNI, across the table, is your partner. Don\'t let him down.'], () => this.playSueca());
+      } else if (choice === 1) {
+        this.dialogue.open(RULES.map((rule) => `ZÉ: ${rule}`), () => this.offerSueca(['ZÉ: So, will you sit in for me?']));
+      } else {
+        this.dialogue.open(['ZÉ: Ai, my poor back...']);
+      }
+    });
+  }
+
+  /** Fade out and sit down at the table. This scene sleeps until SuecaScene wakes it. */
+  private playSueca() {
+    this.leaving = true;
+    const camera = this.cameras.main;
+    camera.fadeOut(200, 0, 0, 0);
+    camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.events.once(Phaser.Scenes.Events.WAKE, () => {
+        this.leaving = false;
+        camera.fadeIn(200, 0, 0, 0);
+      });
+      this.scene.launch('sueca');
+      this.scene.sleep();
+    });
+  }
+
+  private goTo(spawn: Spawn) {
+    this.leaving = true;
+    this.cameras.main.fadeOut(200, 0, 0, 0);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.restart(spawn));
+  }
+
+  private placeOnTile(sprite: Phaser.GameObjects.Sprite, x: number, y: number) {
+    // Sprites are anchored at their feet, on the bottom-centre of the tile.
+    sprite.setPosition(x * TILE + TILE / 2, (y + 1) * TILE).setDepth(y);
+  }
+
+  private pose(sprite: Phaser.GameObjects.Sprite, facing: Facing, pose: number) {
+    const sheetRow = facing === 'left' || facing === 'right' ? 'side' : facing;
+    sprite.setFrame(`${sheetRow}-${pose}`).setFlipX(facing === 'right');
+  }
+
+  private chosenDirection(pressed: Set<Button>): Facing | null {
+    // Keep going the way we're facing while that button is held.
+    const order: Facing[] = [this.facing, 'up', 'down', 'left', 'right'];
+    return order.find((direction) => isHeld(direction) || pressed.has(direction)) ?? null;
+  }
+
+  /** The little sign that drops in from the top-left when you arrive somewhere. */
+  private showMapName(name: string) {
+    const width = name.length * 6 + 16;
+    const frame = this.add.graphics();
+    frame.fillStyle(0x383850).fillRect(0, 0, width, 20);
+    frame.fillStyle(0xf8f0d8).fillRect(2, 2, width - 4, 16);
+    const label = this.add.text(8, 3, name, TEXT_STYLE);
+    const sign = this.add.container(4, -24, [frame, label]).setScrollFactor(0).setDepth(900);
+    this.tweens.chain({
+      targets: sign,
+      tweens: [
+        { y: 4, duration: 250, ease: 'Quad.easeOut' },
+        { y: -24, duration: 250, ease: 'Quad.easeIn', delay: 1600 },
+      ],
+      onComplete: () => sign.destroy(),
+    });
+  }
+}

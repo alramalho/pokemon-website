@@ -1,0 +1,76 @@
+# Alex's House (Phaser)
+
+A small Emerald-style overworld: bedroom → living room → outside, with a lake
+ringed by trees. Phaser + TypeScript, built with Vite.
+
+```sh
+npm install
+npm run dev      # play at the printed localhost URL
+npm run build    # static files in dist/, ready to host anywhere
+```
+
+Controls: arrow keys / WASD to walk, Z / Enter to talk, X / Esc to close, hold Space for 4× speed.
+At the sueca table: left/right to choose a card (or point with the mouse), Z to play it, X to get up.
+
+## How it fits together
+
+| File | What it does |
+| --- | --- |
+| `src/maps.ts` | **The content.** Each map is text rows (one character = one 16×16 tile), which tileset it uses, and its warps (doors, stairs), things to read, and NPCs. Most changes start here. |
+| `src/tiles.ts` | What each map character looks like (a tile in the Emerald sheet or a named piece of the Lisbon sheet) and whether it blocks. Also works out the pieces of multi-tile things (buildings, bed) and stretchy things (lawn, road, rug). |
+| `src/props.ts` | Trees, lamps, benches, the memorial: sprites you can walk behind. Only their feet block, and trees fade while you're behind them. |
+| `src/Tram.ts` | The eléctrico that runs along rails every so often and waits if you're on the tracks. Not on the current map; give a map `tram: { row }` (and the `road` rails) to bring it back. |
+| `src/characters.ts` | Slices Brendan out of `player.png` and the NPCs out of `npcs.png` (add people by naming where they are in the sheet). |
+| `src/WorldScene.ts` | **The rules.** Builds the current map, moves the player tile by tile, bumps into solid tiles, talks to whatever is in front, and warps between maps. |
+| `src/Dialogue.ts` | The text box, in the Emerald font, that types itself out and pages through long text. `ask()` ends it with an Emerald-style menu of answers. |
+| `src/sueca.ts` | The rules of sueca, the match score, and how the computer players choose their cards. No Phaser. |
+| `src/SuecaScene.ts` | The card table under the plane trees. Talk to ZÉ (the old man in the cap) and he lets you take his seat: the world scene sleeps and this one runs until you get up. Also draws the cards, pixel by pixel. |
+| `src/controls.ts` | Keyboard → GBA-style buttons (`up`, `a`, `b`, …). Touch buttons can call the same `press`/`release`. |
+| `src/main.ts` | Creates the 240×160 game and scales it up by whole numbers to keep pixels crisp. |
+
+The key idea: **the player lives on a grid.** Their position is a tile
+(`tx, ty`); a step checks the target tile, slides the sprite 16px over 240ms,
+then checks for a warp. Changing maps simply restarts the one scene with a new
+map id and starting tile.
+
+### Art
+
+`public/assets/emerald/` holds ripped Pokémon Emerald art: the `interior.png`
+tileset (indoors), `player.png` (Brendan), `npcs.png` (other characters, stored
+at 1× — the downloaded sheet was drawn at 2×) and the Emerald font.
+`exterior.png` isn't loaded by the game any more; `art/draw/` borrows its
+wooden sign and grass. The
+tilesets are used whole: a tile is named by its `[column, row]` in the sheet,
+so open the sheet with a 16px grid to find one.
+
+`public/assets/lisbon/lisbon.png` is our own Lisbon-style art, in the same
+format (16px tiles, 3/4 top-down view, top-left light, slate outlines):
+townhouses, the Mosteiro, the memorial, trees, the tram and so on.
+
+- **`art/pieces/`** is where the art lives: one PNG per piece (`church.png`,
+  `lamp.png`…), at 1× on a transparent background. Draw on them in Aseprite or
+  any pixel editor.
+- **`python3 art/pack.py`** packs them into `lisbon.png` and writes
+  `src/lisbon-sheet.json`, the list of where each piece sits, which the game
+  reads. Run it after changing any piece. Don't edit `lisbon.png` itself: it's
+  rewritten every time.
+- **`art/draw/`** is the code that drew most pieces in the first place, one
+  file per part of town (`mosteiro.py`, `garden.py`…). Run
+  `python3 art/draw/run.py church` to draw a piece into `art/pieces/`; it won't
+  overwrite a PNG that's already there unless you add `--force`, so drawing
+  from code never throws away hand edits. `--out /some/dir` draws somewhere
+  else, to compare.
+- **`art/cars/`** holds the cars, cut from generated pixel art with
+  `art/cut_sprite.py`; `art/draw/street.py` repaints them in more colours.
+
+A map can use tiles from any sheet: give the
+tile a `sheet` in `tiles.ts`. Each map also names a `ground` tile that is drawn
+under everything, so trees, lamps and the memorial keep see-through edges.
+
+### Adding things
+
+- **A new room:** add an entry to `MAPS`, plus a warp from an existing map into it.
+- **A new kind of tile or object:** add a character to the tileset in `tiles.ts`.
+- **A new NPC:** name their block in `NPCS` (`characters.ts`) and add them to a map's `npcs`.
+- **Bigger maps:** at some point, draw maps in [Tiled](https://www.mapeditor.org/)
+  and load its JSON with `this.load.tilemapTiledJSON` instead of text rows.
