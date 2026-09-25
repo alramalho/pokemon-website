@@ -126,7 +126,10 @@ export class WorldScene extends Phaser.Scene {
       this.pose(sprite, npc.facing, 0);
       this.npcs.push({ npc, sprite });
     }
-    this.player = this.add.sprite(0, 0, 'player').setOrigin(0.5, 1);
+    // Brendan's frames are 15px wide, so centring him would put him on a half pixel, and
+    // flipped to face right he'd be drawn with columns doubled and dropped. Anchoring on
+    // pixel 7 keeps every pixel whole, whichever way he faces.
+    this.player = this.add.sprite(0, 0, 'player').setOrigin(7 / 15, 1);
     this.tx = spawn.x;
     this.ty = spawn.y;
     this.facing = spawn.facing;
