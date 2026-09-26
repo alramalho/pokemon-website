@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { ANIMALS, NPC_SHEET, PLAYER_RUN_SHEET, PLAYER_SHEET, sliceAnimals, sliceNpcs, slicePlayer } from './characters';
 import { EMBEDDED, isHeld, takePresses, TURBO, type Button } from './controls';
 import { Dialogue, TEXT_STYLE } from './Dialogue';
+import { play } from './sound';
 import LISBON from './lisbon-sheet.json';
 import { MAPS, type Facing, type GameMap, type MapId, type Npc, type Prop } from './maps';
 import { propFootprint } from './props';
@@ -226,7 +227,8 @@ export class WorldScene extends Phaser.Scene {
     this.pose(this.player, direction, foot, running);
 
     if (blocked) {
-      // Walk in place, like bumping into a wall in the originals.
+      // Walk in place, like bumping into a wall in the originals, with a thud.
+      play('bump');
       this.time.delayedCall(BUMP_MS / 2, () => this.pose(this.player, direction, 0));
       this.time.delayedCall(BUMP_MS, () => { this.moving = false; });
       return;
@@ -324,6 +326,7 @@ export class WorldScene extends Phaser.Scene {
 
   private goTo(spawn: Spawn) {
     this.leaving = true;
+    play('door');
     this.cameras.main.fadeOut(200, 0, 0, 0);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.restart(spawn));
   }

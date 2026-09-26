@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { Button } from './controls';
+import { play } from './sound';
 
 const LINES_PER_PAGE = 2;
 const MS_PER_CHARACTER = 22;
@@ -100,8 +101,10 @@ export class Dialogue {
       this.shown = current.length;
       this.render();
     } else if (this.page + 1 < this.pages.length) {
+      play('blip');
       this.showPage(this.page + 1);
     } else if (!this.question) {
+      play('blip');
       this.close();
     }
   }
@@ -208,6 +211,7 @@ class Menu {
   private pick(choice: number) {
     const onPick = this.onPick;
     if (!onPick) return;
+    play('blip');
     this.close();
     onPick(choice);
   }
