@@ -1,7 +1,7 @@
 """The town's people, made Portuguese: Emerald's NPC frames with small changes of shape and new
 colours, so the old folk look like the ones playing cards in any Lisbon garden.
 
-    mom        a navy dress, cream cardigan and a white apron; dark brown hair
+    mom        a white dress with navy flowers, a pale blue cardigan; dark brown hair
     grandma    a black dress and charcoal cardigan; silver hair instead of lilac
     old-beard  (TÓNI) a black boina on his head, a brown tweed jacket, a burgundy tie
     old-cap    (ZÉ) the policeman's cap flattened into a grey tweed flat cap; a beige cardigan
@@ -49,13 +49,9 @@ def hexrgb(h):
 RECOLOUR = {
     'mom': [
         ((0, 11), {'#310019': '#2a1a14', '#6b3131': '#5a3a2a', '#9c634a': '#8a5e44'}),   # dark brown hair
-        ((0, 15), {
-            '#ffd621': '#e9dfc9', '#de9c10': '#c8b996', '#6b3a08': '#8a7a58',   # cream cardigan
-            '#c50031': '#2f4a7a', '#630019': '#1d2e4f', '#e65263': '#4a6aa0',   # navy dress
-        }),
-        ((15, 24), {
-            '#e65263': '#f2efe6', '#c50031': '#2f4a7a', '#630019': '#1d2e4f',   # white apron on navy
-            '#ffd621': '#e9dfc9', '#de9c10': '#c8b996', '#6b3a08': '#8a7a58',
+        ((0, 24), {
+            '#ffd621': '#b8cbe6', '#de9c10': '#94aacf', '#6b3a08': '#6d7fa3',   # pale blue cardigan
+            '#c50031': '#f4f2ec', '#e65263': '#ffffff', '#630019': '#c8cedb',   # a white dress…
         }),
     ],
     'grandma': [
@@ -95,6 +91,12 @@ RECOLOUR = {
             '#7b7342': '#4c4c54', '#3a3a19': '#2c2c32',                         # dark grey trousers
         }),
     ],
+}
+
+# Prints: (rows from the top of the sprite, the colours printed on, the print colour). A dot
+# every few pixels on a slant, which at this size reads as a small flower print.
+PRINT = {
+    'mom': ((11, 20), {'#f4f2ec', '#ffffff', '#c8cedb'}, '#2d3c63'),   # …with navy flowers
 }
 
 # Changes of shape, per person and direction: rows from the top of the sprite (so they follow
@@ -150,6 +152,13 @@ def remake(name, direction, frame):
                 p = px[x, y]
                 if p[3] and p[:3] in table:
                     px[x, y] = table[p[:3]] + (255,)
+    if name in PRINT:
+        (y0, y1), ground, ink = PRINT[name]
+        ground = {hexrgb(c) for c in ground}
+        for y in range(max(0, top + y0), min(H, top + y1)):
+            for x in range(W):
+                if px[x, y][3] and px[x, y][:3] in ground and (x + 2 * (y - top)) % 5 == 0:
+                    px[x, y] = hexrgb(ink) + (255,)
     if name in SHAPE and direction in SHAPE[name]:
         offset, rows = SHAPE[name][direction]
         for i, row in enumerate(rows):
