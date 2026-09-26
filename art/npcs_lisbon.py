@@ -1,7 +1,7 @@
 """The town's people, made Portuguese: Emerald's NPC frames with small changes of shape and new
 colours, so the old folk look like the ones playing cards in any Lisbon garden.
 
-    mom        a white dress with navy flowers, a pale blue cardigan; dark brown hair
+    mom        a white summer dress printed with navy flowers, shoulders to hem; brown hair
     grandma    a black dress and charcoal cardigan; silver hair instead of lilac
     old-beard  (TÓNI) a black boina on his head, a brown tweed jacket, a burgundy tie
     old-cap    (ZÉ) the policeman's cap flattened into a grey tweed flat cap; a beige cardigan
@@ -50,8 +50,8 @@ RECOLOUR = {
     'mom': [
         ((0, 11), {'#310019': '#2a1a14', '#6b3131': '#5a3a2a', '#9c634a': '#8a5e44'}),   # dark brown hair
         ((0, 24), {
-            '#ffd621': '#b8cbe6', '#de9c10': '#94aacf', '#6b3a08': '#6d7fa3',   # pale blue cardigan
-            '#c50031': '#f4f2ec', '#e65263': '#ffffff', '#630019': '#c8cedb',   # a white dress…
+            '#ffd621': '#f4f2ec', '#de9c10': '#c8cedb', '#6b3a08': '#8f98ae',   # the sleeves, and…
+            '#c50031': '#f4f2ec', '#e65263': '#ffffff', '#630019': '#c8cedb',   # …one white summer dress
         }),
     ],
     'grandma': [
