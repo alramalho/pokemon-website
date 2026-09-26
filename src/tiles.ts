@@ -26,7 +26,8 @@ export type TilesetName = 'town' | 'interior';
 export type SheetName = 'interior' | 'lisbon';
 
 export const SHEET_FILES: Record<SheetName, string> = {
-  interior: 'assets/emerald/interior.png',
+  // Emerald's interior sheet with the furniture standing on our parquet (art/interior_lisbon.py)
+  interior: 'assets/interior-lisbon.png',
   lisbon: 'assets/lisbon/lisbon.png',
 };
 
@@ -46,14 +47,15 @@ export function lisbon(name: LisbonPiece) {
   return { at: [column, row] as At, size: [width, height] as [number, number] };
 }
 
-type TileDef =
+// Any tile can come from another sheet than its tileset's: give it a `sheet`.
+type TileDef = { sheet?: SheetName } & (
   | { kind: 'tile'; at: At; solid?: boolean }
   // `solid` marks which parts block, one string per row: '#' blocks, '.' is free.
   | { kind: 'stamp'; at: At; size: [width: number, height: number]; solid: string[] | boolean }
   // `joins`: other characters that count as part of the same block, e.g. flowers inside a lawn.
   | { kind: 'stretch'; at: At; solid?: boolean; joins?: string }
   // Ten pieces side by side: ─ │ ┌ ┐ └ ┘, then the ends where the wall stops: ╴ ╶ ╵ ╷
-  | { kind: 'fence'; at: At; solid?: boolean };
+  | { kind: 'fence'; at: At; solid?: boolean });
 
 const building = (name: LisbonPiece): TileDef => ({ kind: 'stamp', ...lisbon(name), solid: true });
 
@@ -102,7 +104,7 @@ const TILESETS: Record<TilesetName, Record<string, TileDef>> = {
     v: building('red-narrow'),
   },
   interior: {
-    _: { kind: 'tile', at: [9, 32] }, // wooden floor (many floor tiles in the sheet have bits of furniture in them)
+    _: { kind: 'tile', sheet: 'lisbon', at: lisbon('parquet').at }, // herringbone oak parquet, as in old Lisbon flats
     '#': { kind: 'tile', at: [14, 45], solid: true }, // wall, top half
     w: { kind: 'tile', at: [14, 46], solid: true }, // wall, bottom half
     W: { kind: 'stamp', at: [14, 35], size: [1, 2], solid: true }, // window
@@ -114,7 +116,7 @@ const TILESETS: Record<TilesetName, Record<string, TileDef>> = {
     K: { kind: 'stamp', at: [8, 38], size: [5, 2], solid: true }, // kitchen (stray shelf painted out of the sheet)
     d: { kind: 'stamp', at: [8, 35], size: [6, 3], solid: ['.####.', '.####.', '......'] }, // table on a rug
     M: { kind: 'stamp', at: [10, 32], size: [2, 1], solid: false }, // doormat
-    o: { kind: 'stretch', at: [8, 51] }, // blue rug
+    o: { kind: 'stretch', sheet: 'lisbon', at: lisbon('arraiolos').at }, // an Arraiolos rug
   },
 };
 
@@ -129,7 +131,6 @@ const TILESETS: Record<TilesetName, Record<string, TileDef>> = {
  */
 export function buildTiles(tileset: TilesetName, rows: string[], groundChar: string, sheets: SheetLayout) {
   const defs = TILESETS[tileset];
-  const sheet = sheets[TILESET_SHEET[tileset]];
   const same = (x: number, y: number, char: string) => rows[y]?.[x] === char;
 
   const indices: number[][] = [];
@@ -175,6 +176,7 @@ export function buildTiles(tileset: TilesetName, rows: string[], groundChar: str
         sheetRow += !part(x, y - 1) ? 0 : !part(x, y + 1) ? 2 : 1;
         blocks = def.solid ?? false;
       }
+      const sheet = sheets[def.sheet ?? TILESET_SHEET[tileset]];
       indices[y].push(sheet.firstIndex + sheetRow * sheet.columns + column);
       solid[y].push(blocks);
     });

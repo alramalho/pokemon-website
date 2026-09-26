@@ -172,7 +172,14 @@ export const MAPS: Record<MapId, GameMap> = {
     talk: [
       { x: 43, y: 30, lines: ['WORK', 'Opening soon!'] },
       { x: 6, y: 28, lines: ['ARTS', 'Opening soon!'] },
-      { x: 2, y: 33, lines: ['CÂMARA MUNICIPAL', 'AMIGOS DO CHAPIM', 'Opening soon!'] },
+      {
+        x: 2, y: 33,
+        lines: [
+          'CÂMARA MUNICIPAL. Home of AMIGOS DO CHAPIM, an association Alex co-founded.',
+          'It gives kids from underfunded neighbourhoods a way to channel their energy into creative expression.',
+          'Growing up, Alex wished there had been more money to put into creative outlets. Here, the kids get that chance.',
+        ],
+      },
       { x: 21, y: 13, lines: ['CAFÉ', 'Closed. Back in 5 minutes.'] },
       ...[21, 22].map((y) => ({ x: 46, y, lines: ['The gate is locked.', 'Through the bars: the convent\'s garden, and a cat asleep on the path.'] })),
     ],
@@ -186,7 +193,17 @@ export const MAPS: Record<MapId, GameMap> = {
         lines: ['ZÉ: Ai, my back... I\'ve been sat at this table since lunch.', 'ZÉ: You, rapaz! Do you play sueca? Take my seat for a hand?'],
       },
       { x: 19, y: 24, facing: 'right', sprite: 'old-bald', lines: ['QUIM: Sorry, we\'re four already. Sueca only takes four.', 'QUIM: Though ZÉ won\'t stop moaning about his back...'] },
-      { x: 39, y: 21, facing: 'left', sprite: 'grandma', lines: ['Bom dia! The Mosteiro is lovely in the morning light.'] },
+      // The grandma by the convent gate, and her raccoon. She'd trade something for a painting
+      // of him (Alex's watercolour, found among the drawings); what she gives is the gate's key.
+      {
+        x: 39, y: 21, facing: 'left', sprite: 'grandma',
+        lines: [
+          'Bom dia! This is GUAXINIM, my raccoon. Say olá!',
+          'I have always wanted a painting of him. Nobody ever gets his mask quite right.',
+          'Bring me a good painting of GUAXINIM and I will make it worth your while.',
+        ],
+      },
+      { x: 40, y: 21, facing: 'left', sprite: 'raccoon', lines: ['GUAXINIM peers up at you from behind its little mask.'] },
     ],
     props: [
       // The garden: gazebo, plane trees, benches, the card table.

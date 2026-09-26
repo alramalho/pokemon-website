@@ -19,11 +19,12 @@ from PIL import Image
 import buildings
 import garden
 import ground
+import interior
 import mosteiro
 import street
 from common import GAME, TILE, Canvas
 
-PIECES = {name: (w, h, draw) for module in (buildings, ground, street, mosteiro, garden) for name, w, h, draw in module.PIECES}
+PIECES = {name: (w, h, draw) for module in (buildings, ground, street, mosteiro, garden, interior) for name, w, h, draw in module.PIECES}
 
 
 def draw_piece(name: str) -> Image.Image:

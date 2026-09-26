@@ -1,9 +1,12 @@
 /**
- * The GBA's buttons, fed by the keyboard. Every input source (keys now, touch
- * buttons on the page later) calls press()/release(), and the game only ever
+ * The GBA's buttons, fed by the keyboard and, on the website, by the Game Boy's
+ * buttons around the game. Every input source calls press()/release(), and the game only ever
  * asks about buttons. It lives outside Phaser so held keys survive map changes.
  */
 export type Button = 'up' | 'down' | 'left' | 'right' | 'a' | 'b' | 'fast';
+
+/** Whether the game runs inside the Game Boy on alexramalho.dev (see the message listener below). */
+export const EMBEDDED = window.parent !== window;
 
 /** How much faster everything runs while `fast` (Space) is held. */
 export const TURBO = 4;
@@ -22,12 +25,22 @@ const held = new Set<Button>();
 let presses = new Set<Button>();
 
 export function press(button: Button) {
+  if (!held.has(button)) showOnGameBoy(button, true);
   held.add(button);
   presses.add(button);
 }
 
 export function release(button: Button) {
+  if (held.has(button)) showOnGameBoy(button, false);
   held.delete(button);
+}
+
+/**
+ * Inside the Game Boy on the website, tell the page when a button goes down or up, whatever
+ * pressed it (a key or the Game Boy's own button), so it can show that button pressed.
+ */
+function showOnGameBoy(button: Button, down: boolean) {
+  if (EMBEDDED) window.parent.postMessage({ kind: 'held', button, down }, '*');
 }
 
 export function isHeld(button: Button) {
@@ -54,4 +67,21 @@ window.addEventListener('keyup', (event) => {
   const button = KEYS[event.code];
   if (button) release(button);
 });
-window.addEventListener('blur', () => held.clear());
+window.addEventListener('blur', () => [...held].forEach(release));
+
+/**
+ * When the game runs inside the Game Boy on alexramalho.dev (in an iframe), the
+ * page around it sends its buttons and keys here:
+ *   { kind: 'button', button: 'up', down: true }  – a Game Boy button went down or up
+ *   { kind: 'key', code: 'ArrowUp', down: true }  – a key pressed while the page had focus
+ * Only the page we're embedded in may send them.
+ */
+window.addEventListener('message', (event) => {
+  if (!EMBEDDED || event.source !== window.parent) return;
+  const data = event.data;
+  const button: Button | undefined =
+    data?.kind === 'button' ? data.button : data?.kind === 'key' ? KEYS[data.code] : undefined;
+  if (!button || !['up', 'down', 'left', 'right', 'a', 'b', 'fast'].includes(button)) return;
+  if (data.down) press(button);
+  else release(button);
+});

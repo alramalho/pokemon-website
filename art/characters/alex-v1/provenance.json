@@ -1,0 +1,20 @@
+{
+  "status": "design draft; not integrated",
+  "generator": "built-in image_gen",
+  "selected_draft": "player-proportions-v3.png",
+  "reference_roles": [
+    "User photo: face, skin tone, green shirt with cream diagonal panel",
+    "User haircut photo: cropped sides and short mullet"
+  ],
+  "requested_proportions": "Large overworld head, compact body and short limbs; target 43–45% head height.",
+  "review_notes": [
+    "Third pass reduced the head while preserving large overworld proportions; exact target ratio remains approximate.",
+    "Walking frames 1 and 2 need a distinct opposite-leg pass before production use.",
+    "Generated sheet needs native-size preparation and in-game review before use."
+  ],
+  "prompts": [
+    "prompt-v1.txt",
+    "prompt-v2.txt",
+    "prompt-v3.txt"
+  ]
+}

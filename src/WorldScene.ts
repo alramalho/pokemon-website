@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
-import { NPC_SHEET, PLAYER_SHEET, sliceNpcs, slicePlayer } from './characters';
-import { isHeld, takePresses, TURBO, type Button } from './controls';
+import { ANIMALS, NPC_SHEET, PLAYER_SHEET, sliceAnimals, sliceNpcs, slicePlayer } from './characters';
+import { EMBEDDED, isHeld, takePresses, TURBO, type Button } from './controls';
 import { Dialogue, TEXT_STYLE } from './Dialogue';
 import LISBON from './lisbon-sheet.json';
 import { MAPS, type Facing, type GameMap, type MapId, type Npc, type Prop } from './maps';
@@ -59,6 +59,7 @@ export class WorldScene extends Phaser.Scene {
     for (const [name, file] of Object.entries(SHEET_FILES)) this.load.image(name, file);
     this.load.image('player', PLAYER_SHEET);
     this.load.image('npcs', NPC_SHEET);
+    for (const [name, file] of Object.entries(ANIMALS)) this.load.image(name, file);
   }
 
   create(data: Partial<Spawn>) {
@@ -77,6 +78,7 @@ export class WorldScene extends Phaser.Scene {
     if (!this.textures.exists('mom')) {
       slicePlayer(this);
       sliceNpcs(this);
+      sliceAnimals(this);
       // Name every piece of the Lisbon sheet, so props and the tram can be drawn from it.
       const lisbon = this.textures.get('lisbon');
       for (const [name, [x, y, w, h]] of Object.entries(LISBON)) lisbon.add(name, 0, x * TILE, y * TILE, w * TILE, h * TILE);
@@ -159,7 +161,9 @@ export class WorldScene extends Phaser.Scene {
     this.showMapName(this.map.name);
 
     if (firstVisit) {
-      this.dialogue.open(['Welcome! Walk with the arrow keys.', 'Press Z to look at things and talk.', 'Hold Space to go faster.']);
+      this.dialogue.open(EMBEDDED
+        ? ['Welcome! Walk with the + pad.', 'Press A to look at things and talk.']
+        : ['Welcome! Walk with the arrow keys.', 'Press Z to look at things and talk.', 'Hold Space to go faster.']);
     }
   }
 

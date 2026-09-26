@@ -131,13 +131,17 @@ def gazebo(c: Canvas):
 
 
 def orange_tree(c: Canvas):
-    """A small orange tree (1×2 tiles), the kind that lines Lisbon streets."""
-    c.rect('bark1', 7, 21, 2, 10)
-    c.vline('bark0', 8, 21, 30)
+    """A small orange tree (1×2 tiles), the kind that lines Lisbon streets. The trunk runs up
+    into the crown and forks there, so the leaves sit on it rather than float above it."""
+    c.rect('bark1', 7, 16, 2, 15)
+    c.vline('bark0', 8, 16, 30)
     c.hline('bark0', 6, 9, 31)
-    blossom(c, [(8, 11, 7.5), (5, 15, 4), (11, 15, 4)], ('leaf0', 'leaf1', 'leaf2', 'leaf3'), 0.15, 3)
-    outline_edges(c, 16, 22, 'leaf0', {'leaf1', 'leaf2', 'leaf3'})
-    for x, y in ((5, 8), (10, 7), (12, 13), (4, 14), (8, 16), (9, 11)):
+    branch(c, 7, 18, 5, 14, 'bark1')
+    branch(c, 8, 18, 11, 13, 'bark1')
+    blossom(c, [(8, 14, 7.5), (5, 18, 4), (11, 18, 4)], ('leaf0', 'leaf1', 'leaf2', 'leaf3'), 0.15, 3)
+    outline_edges(c, 16, 24, 'leaf0', {'leaf1', 'leaf2', 'leaf3'})
+    c.hline('bark0', 7, 8, 23)  # the crown's shade on the trunk
+    for x, y in ((5, 11), (10, 10), (12, 16), (4, 17), (8, 19), (9, 14)):
         c.dot('#f08820', x, y)
         c.dot('#f8b048', x, y - 1)
 

@@ -1,13 +1,22 @@
 import Phaser from 'phaser';
+import { EMBEDDED } from './controls';
 import { SuecaScene } from './SuecaScene';
 import { WorldScene } from './WorldScene';
 
-// The game draws at the GBA's native 240×160 and is scaled up by whole
-// numbers only, so every pixel stays square.
+// The game draws at the GBA's native 240×160 and is scaled up by a whole
+// number of *device* pixels, so every pixel stays square. When that would leave
+// much of the space empty (a small screen, like the Game Boy on the website on a
+// phone), it fills the space exactly instead: on a phone's dense screen the
+// slightly uneven pixels are hard to see, and a bigger picture is easy to see.
 const WIDTH = 240;
 const HEIGHT = 160;
-const zoomToFit = () =>
-  Math.max(1, Math.floor(Math.min(window.innerWidth / WIDTH, window.innerHeight / HEIGHT)));
+const zoomToFit = () => {
+  const ratio = window.devicePixelRatio || 1;
+  const fit = Math.min(window.innerWidth / WIDTH, window.innerHeight / HEIGHT);
+  const crisp = Math.max(1, Math.floor(fit * ratio)) / ratio;
+  // Inside the Game Boy the screen is exactly the game's shape: always fill it.
+  return EMBEDDED || crisp < fit * 0.85 ? fit : crisp;
+};
 
 // Text uses the Emerald font (pixel-exact at 16px), so load it before the first scene starts.
 const font = new FontFace('Emerald', 'url(assets/emerald/pokemon-emerald-pro.ttf)');
