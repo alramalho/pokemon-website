@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ANIMALS, NPC_SHEET, PLAYER_SHEET, sliceAnimals, sliceNpcs, slicePlayer } from './characters';
+import { ANIMALS, NPC_SHEET, PLAYER_RUN_SHEET, PLAYER_SHEET, sliceAnimals, sliceNpcs, slicePlayer } from './characters';
 import { EMBEDDED, isHeld, takePresses, TURBO, type Button } from './controls';
 import { Dialogue, TEXT_STYLE } from './Dialogue';
 import LISBON from './lisbon-sheet.json';
@@ -10,6 +10,7 @@ import { buildTiles, SHEET_FILES, TILE, type SheetLayout, type SheetName } from 
 import { Tram } from './Tram';
 
 const STEP_MS = 240; // time to walk one tile
+const RUN_MS = 120; // …and to run it, holding B
 const BUMP_MS = 360; // walking into a wall
 const TURN_MS = 90; // a quick tap from standing only turns you around
 
@@ -58,6 +59,7 @@ export class WorldScene extends Phaser.Scene {
     // Phaser loads these once; restarting the scene for another map reuses them.
     for (const [name, file] of Object.entries(SHEET_FILES)) this.load.image(name, file);
     this.load.image('player', PLAYER_SHEET);
+    this.load.image('player-run', PLAYER_RUN_SHEET);
     this.load.image('npcs', NPC_SHEET);
     for (const [name, file] of Object.entries(ANIMALS)) this.load.image(name, file);
   }
@@ -162,8 +164,8 @@ export class WorldScene extends Phaser.Scene {
 
     if (firstVisit) {
       this.dialogue.open(EMBEDDED
-        ? ['Welcome! Walk with the + pad.', 'Press A to look at things and talk.']
-        : ['Welcome! Walk with the arrow keys.', 'Press Z to look at things and talk.', 'Hold Space to go faster.']);
+        ? ['Welcome! Walk with the + pad.', 'Press A to look at things and talk.', 'Hold B to run.']
+        : ['Welcome! Walk with the arrow keys.', 'Press Z to look at things and talk.', 'Hold X to run, and Space to speed everything up.']);
     }
   }
 
@@ -218,9 +220,12 @@ export class WorldScene extends Phaser.Scene {
     this.facing = direction;
     this.walking = true;
     this.moving = true;
-    this.pose(this.player, direction, foot);
+    const blocked = this.isBlocked(x, y);
+    // Holding B runs, twice as fast, in the running frames (like Emerald's running shoes).
+    const running = isHeld('b') && !blocked;
+    this.pose(this.player, direction, foot, running);
 
-    if (this.isBlocked(x, y)) {
+    if (blocked) {
       // Walk in place, like bumping into a wall in the originals.
       this.time.delayedCall(BUMP_MS / 2, () => this.pose(this.player, direction, 0));
       this.time.delayedCall(BUMP_MS, () => { this.moving = false; });
@@ -233,9 +238,9 @@ export class WorldScene extends Phaser.Scene {
       targets: this.player,
       x: this.player.x + dx * TILE,
       y: this.player.y + dy * TILE,
-      duration: STEP_MS,
+      duration: running ? RUN_MS : STEP_MS,
       onUpdate: (tween) => {
-        if (tween.progress >= 0.5) this.pose(this.player, direction, 0);
+        if (tween.progress >= 0.5) this.pose(this.player, direction, 0, running);
       },
       onComplete: () => {
         this.tx = x;
@@ -243,6 +248,7 @@ export class WorldScene extends Phaser.Scene {
         this.target = undefined;
         this.player.setDepth(y);
         this.moving = false;
+        if (running && !isHeld('b')) this.pose(this.player, direction, 0);
         const warp = this.map.warps.find((w) => w.x === x && w.y === y);
         if (warp) this.goTo({ mapId: warp.to, x: warp.toX, y: warp.toY, facing: warp.facing });
       },
@@ -327,9 +333,12 @@ export class WorldScene extends Phaser.Scene {
     sprite.setPosition(x * TILE + TILE / 2, (y + 1) * TILE).setDepth(y);
   }
 
-  private pose(sprite: Phaser.GameObjects.Sprite, facing: Facing, pose: number) {
+  private pose(sprite: Phaser.GameObjects.Sprite, facing: Facing, pose: number, running = false) {
     const sheetRow = facing === 'left' || facing === 'right' ? 'side' : facing;
-    sprite.setFrame(`${sheetRow}-${pose}`).setFlipX(facing === 'right');
+    const frame = `${sheetRow}-${pose}`;
+    if (sprite === this.player) sprite.setTexture(running ? 'player-run' : 'player', frame);
+    else sprite.setFrame(frame);
+    sprite.setFlipX(facing === 'right');
   }
 
   private chosenDirection(pressed: Set<Button>): Facing | null {

@@ -9,6 +9,8 @@ import Phaser from 'phaser';
 // Alex: Brendan's frames with Alex's hair and clothes, drawn by art/player_alex.py and fine to
 // touch up by hand (same layout as Emerald's player.png, which is kept alongside).
 export const PLAYER_SHEET = 'assets/player-alex.png';
+// Running (B held): the same layout, drawn from Brendan's running frames with Alex's head and clothes.
+export const PLAYER_RUN_SHEET = 'assets/player-alex-run.png';
 export const NPC_SHEET = 'assets/npcs-lisbon.png'; // Emerald's npcs.png is kept alongside
 const DIRECTIONS = ['down', 'up', 'side'] as const;
 
@@ -18,12 +20,14 @@ const DIRECTIONS = ['down', 'up', 'side'] as const;
  * just inside their lines.
  */
 export function slicePlayer(scene: Phaser.Scene) {
-  const texture = scene.textures.get('player');
-  DIRECTIONS.forEach((direction, column) => {
-    for (let pose = 0; pose < 3; pose++) {
-      texture.add(`${direction}-${pose}`, 0, 1 + column * 16, 1 + pose * 22, 15, 21);
-    }
-  });
+  for (const key of ['player', 'player-run']) {
+    const texture = scene.textures.get(key);
+    DIRECTIONS.forEach((direction, column) => {
+      for (let pose = 0; pose < 3; pose++) {
+        texture.add(`${direction}-${pose}`, 0, 1 + column * 16, 1 + pose * 22, 15, 21);
+      }
+    });
+  }
 }
 
 /**
