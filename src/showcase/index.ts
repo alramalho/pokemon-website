@@ -64,37 +64,50 @@ const easeOutBack = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export function openShowcase(options: ShowcaseOptions): Showcase {
+  // The 3D covers the whole page, so the painting can fly out of the game from wherever it is.
+  // It settles in `area`, where the dimming and the words are too, and while it rests it's cut
+  // to that area, so its glow never spills over what the area leaves out (the Game Boy's buttons).
   const root = document.createElement('div');
-  root.style.cssText = 'position:fixed;z-index:2147483000;pointer-events:none;overflow:hidden;';
+  root.style.cssText = 'position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden;';
   const areaNow = (): Rect => (typeof options.area === 'function' ? options.area() : options.area)
     ?? { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
   let area = areaNow();
+  const areaBox = document.createElement('div');
+  areaBox.style.cssText = 'position:absolute;';
   const backdrop = document.createElement('div');
   backdrop.style.cssText = `position:absolute;inset:0;opacity:0;
     background:radial-gradient(ellipse at 50% 45%, rgba(40,30,60,.35), rgba(8,8,16,.82));
-    -webkit-backdrop-filter:blur(5px) saturate(.9);backdrop-filter:blur(5px) saturate(.9);
-    -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);
-    mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);`;
-  root.append(backdrop);
+    -webkit-backdrop-filter:blur(5px) saturate(.9);backdrop-filter:blur(5px) saturate(.9);`;
   const prompt = createPrompt(options);
+  areaBox.append(backdrop, prompt.element);
   document.body.append(root);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.style.cssText = 'position:absolute;inset:0;';
-  root.append(renderer.domElement, prompt.element);
+  renderer.domElement.style.cssText = 'position:absolute;left:0;top:0;';
+  root.append(areaBox, renderer.domElement);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 20000);
-  let width = 0;
+  let width = 0; // the page's
   let height = 0;
   const resize = () => {
+    width = window.innerWidth;
+    height = window.innerHeight;
     area = areaNow();
-    Object.assign(root.style, { left: `${area.x}px`, top: `${area.y}px`, width: `${area.width}px`, height: `${area.height}px` });
-    width = area.width;
-    height = area.height;
-    renderer.setSize(width, height, false);
+    Object.assign(areaBox.style, { left: `${area.x}px`, top: `${area.y}px`, width: `${area.width}px`, height: `${area.height}px` });
+    // Soften the dimming's edges, except where they meet the edges of the page.
+    const fade = (near: boolean, side: string) => (near ? `linear-gradient(${side},#000,#000)` : `linear-gradient(${side},transparent,#000 28px)`);
+    const mask = [
+      fade(area.y <= 0, 'to bottom'), fade(area.y + area.height >= height, 'to top'),
+      fade(area.x <= 0, 'to right'), fade(area.x + area.width >= width, 'to left'),
+    ].join(',');
+    backdrop.style.setProperty('-webkit-mask-image', mask);
+    backdrop.style.setProperty('-webkit-mask-composite', 'source-in');
+    backdrop.style.setProperty('mask-image', mask);
+    backdrop.style.setProperty('mask-composite', 'intersect');
+    renderer.setSize(width, height); // also sets its CSS size: its pixels are devicePixelRatio times more
     camera.aspect = width / height;
     camera.position.set(0, 0, height / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     camera.updateProjectionMatrix();
@@ -102,7 +115,13 @@ export function openShowcase(options: ShowcaseOptions): Showcase {
   resize();
   window.addEventListener('resize', resize);
   /** A point on the page, in the scene at depth 0. */
-  const toScene = (x: number, y: number) => new THREE.Vector2(x - area.x - width / 2, height / 2 - (y - area.y));
+  const toScene = (x: number, y: number) => new THREE.Vector2(x - width / 2, height / 2 - y);
+  /** Cut the 3D to the area (while it rests there), or not (while it flies in and out). */
+  const clipToArea = (clip: boolean) => {
+    renderer.domElement.style.clipPath = clip
+      ? `inset(${area.y}px ${width - area.x - area.width}px ${height - area.y - area.height}px ${area.x}px)`
+      : 'none';
+  };
 
   // Light from the top left, like the game's art; a soft fill so the paper stays white.
   scene.add(new THREE.HemisphereLight(0xfff6e8, 0x40384a, 1.6));
@@ -129,8 +148,8 @@ export function openShowcase(options: ShowcaseOptions): Showcase {
   function run(image: THREE.Texture, mini: THREE.Texture) {
     // The paper, at the size it's shown at: as big as fits, leaving room for the words below.
     const aspect = options.from.width / options.from.height;
-    const words = Math.min(110, height * 0.24); // room for the name and buttons underneath
-    const paperH = Math.min((height - words) * 0.8, (width * 0.72) / aspect);
+    const words = prompt.element.offsetHeight + 16; // room for the name and buttons underneath
+    const paperH = Math.min((area.height - words) * 0.84, (area.width * 0.78) / aspect);
     const paperW = paperH * aspect;
     const scroll = new Scroll(paperW, paperH, image, mini);
     const lift = new THREE.Group(); // where it is and how it's turned
@@ -141,7 +160,7 @@ export function openShowcase(options: ShowcaseOptions): Showcase {
 
     const from = rectCentre(options.from);
     const startScale = options.from.width / paperW;
-    const centre = new THREE.Vector2(0, words / 2 - height * 0.01);
+    const centre = toScene(area.x + area.width / 2, area.y + (area.height - words) / 2 + 6);
 
     let time = 0;
     let last = performance.now();
@@ -162,6 +181,7 @@ export function openShowcase(options: ShowcaseOptions): Showcase {
       // Turned however far it spun, it only needs to come back from its nearest whole turn.
       const ry = Math.atan2(Math.sin(pose.ry), Math.cos(pose.ry));
       ending = { choice, at: time, from: { ...pose, ry } };
+      clipToArea(false);
       prompt.hide();
     };
 
@@ -247,6 +267,7 @@ export function openShowcase(options: ShowcaseOptions): Showcase {
       } else {
         pose = reveal(time);
         backdrop.style.opacity = String(clamp01(time / 0.45));
+        clipToArea(time > POP);
         if (time >= SETTLED) {
           idle = Math.min(1, idle + dt / 0.8);
           prompt.show();
