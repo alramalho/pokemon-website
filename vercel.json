@@ -1,7 +1,11 @@
 {
   "headers": [
     {
-      "source": "/(showcase.js|assets/(.*))",
+      "source": "/showcase.js",
+      "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }]
+    },
+    {
+      "source": "/assets/(.*)",
       "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }]
     }
   ]
