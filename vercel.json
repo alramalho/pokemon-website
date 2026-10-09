@@ -1,0 +1,8 @@
+{
+  "headers": [
+    {
+      "source": "/(showcase.js|assets/(.*))",
+      "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }]
+    }
+  ]
+}

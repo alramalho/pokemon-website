@@ -15,17 +15,21 @@
  *
  * Coordinates are in tiles, counted from the top-left corner (0, 0).
  */
+import type { Painting } from './paintings';
 import type { PropName } from './props';
 import type { TilesetName } from './tiles';
 
 export type Facing = 'up' | 'down' | 'left' | 'right';
-export type MapId = 'bedroom' | 'living' | 'largo';
+export type MapId = 'bedroom' | 'living' | 'largo' | 'studio';
 
 export interface Warp { x: number; y: number; to: MapId; toX: number; toY: number; facing: Facing }
 export interface Talk { x: number; y: number; lines: string[] }
 export interface Npc { x: number; y: number; facing: Facing; sprite: string; lines: string[]; game?: 'sueca' }
-/** A prop, placed by its top-left tile. `lines` overrides the map's `look` text for it; `flip` mirrors it. */
-export interface Prop { x: number; y: number; sprite: PropName; lines?: string[]; flip?: boolean }
+/**
+ * A prop, placed by its top-left tile. `lines` overrides the map's `look` text for it; `flip` mirrors it.
+ * `painting`: one of Alex's paintings (paintings.ts) is part of this prop, to lift out and look at in 3D.
+ */
+export interface Prop { x: number; y: number; sprite: PropName; lines?: string[]; flip?: boolean; painting?: Painting }
 
 export interface GameMap {
   name: string;
@@ -42,6 +46,8 @@ export interface GameMap {
 
 // Indoors:  # wall  w wall base  _ floor  o rug  W window  k clock  U/D stairs up/down
 //           c PC  b bed  K kitchen  d table  M doormat
+//           on the studio's floor: 1 paint  2 yellow drips  3 dropped paper  5 footprints
+//                                      6 a dropped brush  7 tubes of paint  x drop cloth
 // Town:     = calçada  # asphalt  y garden wall  % hedge  r/R/h rooftops  n sign
 //           Mosteiro: V convent wing  X colonnade  Z church  Q cloister  M/L east wing roof/end
 //                     N colonnade round the corner  w convent wall  E gate  g convent lawn
@@ -168,10 +174,12 @@ export const MAPS: Record<MapId, GameMap> = {
       'aaallooosssccvvddddaaavvooollddddaaaccddddooocclldd',
       'aaallooosssccvvddddaaavvooollddddaaaccddddooocclldd',
     ],
-    warps: [{ x: 18, y: 34, to: 'living', toX: 6, toY: 7, facing: 'up' }],
+    warps: [
+      { x: 18, y: 34, to: 'living', toX: 6, toY: 7, facing: 'up' },
+      { x: 6, y: 28, to: 'studio', toX: 7, toY: 8, facing: 'up' },
+    ],
     talk: [
       { x: 43, y: 30, lines: ['WORK', 'Opening soon!'] },
-      { x: 6, y: 28, lines: ['ARTS', 'Opening soon!'] },
       {
         x: 2, y: 33,
         lines: [
@@ -303,6 +311,93 @@ export const MAPS: Record<MapId, GameMap> = {
       'car-top-punto-red': ['A red car, parked half on the pavement.'],
       'cafe-table': ['A café table. Someone left half a bica.'],
       '%': ['A neatly clipped hedge.'],
+    },
+  },
+
+  // The arts studio, behind the ochre door by the Câmara: an experimental room, messy on purpose.
+  // Something of everything, all of it half started, and little Alex in the middle of it. The
+  // stairs go down to the tattoo studio, roped off until it opens.
+  studio: {
+    name: 'ARTS STUDIO',
+    tileset: 'interior',
+    ground: '_',
+    rows: [
+      '##W#####W###DDD',
+      'wwWwwwwwWwwwDDD',
+      '_______________',
+      '___2_________7_',
+      '________2_1____',
+      '___xxxxxx______',
+      '__1xxxxxx______',
+      '___xxxxxx___1__',
+      '__3_____5_7___3',
+      '______6MM_____3',
+    ],
+    warps: [
+      { x: 7, y: 9, to: 'largo', toX: 6, toY: 29, facing: 'down' },
+      { x: 8, y: 9, to: 'largo', toX: 6, toY: 29, facing: 'down' },
+    ],
+    talk: [],
+    npcs: [
+      {
+        x: 7, y: 5, facing: 'down', sprite: 'kid-alex',
+        lines: [
+          "LITTLE ALEX: Oh, hi! Mind the paint. It's still wet. Everything in here is still wet.",
+          'LITTLE ALEX: Painting, guitar, robots, photography, skateboarding...',
+          'LITTLE ALEX: I want to try everything there is to try!',
+          "LITTLE ALEX: Why pick just one? Downstairs there's a whole floor I haven't even started yet!",
+        ],
+      },
+    ],
+    props: [
+      // On the walls, under the bunting.
+      { x: 0, y: 0, sprite: 'bunting' },
+      { x: 3, y: 0, sprite: 'bunting' },
+      { x: 6, y: 0, sprite: 'bunting' },
+      { x: 9, y: 0, sprite: 'bunting' },
+      { x: 0, y: 0, sprite: 'corkboard' },
+      { x: 3, y: 0, sprite: 'studio-shelf' },
+      { x: 6, y: 0, sprite: 'lantern-frame', painting: 'lantern' },
+      { x: 12, y: 0, sprite: 'stairs-closed' },
+      // Leaning on the walls.
+      { x: 5, y: 1, sprite: 'canvases' },
+      { x: 9, y: 1, sprite: 'guitar' },
+      { x: 10, y: 1, sprite: 'ladder' },
+      { x: 11, y: 1, sprite: 'monstera' },
+      { x: 1, y: 2, sprite: 'paint-tins' },
+      { x: 8, y: 2, sprite: 'book-pile' },
+      // Out on the floor.
+      { x: 1, y: 3, sprite: 'paint-table' },
+      { x: 4, y: 4, sprite: 'stool' },
+      { x: 5, y: 3, sprite: 'easel', painting: 'raccoon' },
+      { x: 12, y: 4, sprite: 'boxes' },
+      { x: 9, y: 5, sprite: 'camera' },
+      { x: 10, y: 6, sprite: 'tinker-desk' },
+      { x: 13, y: 7, sprite: 'paint-tins' },
+      { x: 11, y: 8, sprite: 'book-pile' },
+      { x: 4, y: 8, sprite: 'skateboard' },
+      { x: 0, y: 6, sprite: 'beanbag' },
+      { x: 2, y: 5, sprite: 'bucket' },
+    ],
+    look: {
+      W: ['Good light for painting.'],
+      corkboard: ['A corkboard crowded with sketches, a photo, paint swatches...', 'And a sticky note that just says TRY IT.'],
+      'studio-shelf': ['Jars of brushes, books, a cactus, spray cans...', 'And a little clay head that looks a bit like you.'],
+      'stairs-closed': ['The stairs down are roped off.', 'A little card hangs from the rope: a red heart, tattoo style.', 'DOWNSTAIRS: TATTOOS. Opening soon!'],
+      canvases: ['Canvases leaning on the wall. The one in front is all blue, with a yellow sun.', 'The one behind is turned round. Not finished yet.'],
+      guitar: ['A classical guitar. Nylon strings, three chords and a lot of enthusiasm.'],
+      monstera: ['A monstera. It has been growing toward the window for years.'],
+      'paint-table': ['Paint everywhere: tubes, a palette, a jar of murky water, an open tin of red.', 'Nothing has been put away. Everything is still going.'],
+      stool: ['A stool with paint on the seat. Sit at your own risk.'],
+      boxes: ['Boxes of everything: yarn, rolls of paper, half a kite.', 'One is labelled MISC. They all are.'],
+      camera: ['A camera on a tripod, pointed at the easel. Making-of footage, maybe.'],
+      'tinker-desk': ['A laptop, a circuit board and a little robot with no arms yet.', 'The robot looks hopeful.'],
+      skateboard: ['A skateboard. Somebody tried a kickflip in here.'],
+      ladder: ['A stepladder, splashed with every colour in the room.'],
+      'paint-tins': ['Tins of paint. Red, yellow, blue: you can make anything from these.'],
+      beanbag: ['A beanbag, slumped into the shape of whoever sat in it last.', 'There is a sketchbook on it, full of half-drawn hands.'],
+      bucket: ['A bucket of brushes and rollers. Some of them are still wet.'],
+      'book-pile': ['A pile of books: How to Draw, Pottery for Beginners, Learn Guitar in 30 Days...', 'The one on top is open at page 2.'],
     },
   },
 };

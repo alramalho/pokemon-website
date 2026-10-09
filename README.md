@@ -9,7 +9,8 @@ npm run dev      # play at the printed localhost URL
 npm run build    # static files in dist/, ready to host anywhere
 ```
 
-Controls: arrow keys / WASD to walk, Z / Enter to talk, X / Esc to close, hold Space for 4× speed.
+Controls: arrow keys / WASD to walk, Z to talk, X / Esc to close, Enter for START (the menu, with
+the BAG), hold Space for 4× speed.
 At the sueca table: left/right to choose a card (or point with the mouse), Z to play it, X to get up.
 
 ## How it fits together
@@ -25,6 +26,9 @@ At the sueca table: left/right to choose a card (or point with the mouse), Z to 
 | `src/Dialogue.ts` | The text box, in the Emerald font, that types itself out and pages through long text. `ask()` ends it with an Emerald-style menu of answers. |
 | `src/sueca.ts` | The rules of sueca, the match score, and how the computer players choose their cards. No Phaser. |
 | `src/SuecaScene.ts` | The card table under the plane trees. Talk to ZÉ (the old man in the cap) and he lets you take his seat: the world scene sleeps and this one runs until you get up. Also draws the cards, pixel by pixel. |
+| `src/paintings.ts` | Alex's paintings: where each sits in its easel or frame, its words, and the `bag` you collect them into. |
+| `src/showcase/` | Looking at a painting: it lifts out of the game into 3D (three.js), becomes a scroll, spins and unrolls; A collects it, B leaves it. `index.ts` stands alone, because inside the Game Boy on the website the Game Boy page loads it (from `showcase.js` in the build) to show it over the whole page, above the buttons; `inGame.ts` is the game's side of that. |
+| `src/StartMenu.ts`, `src/BagScene.ts` | START's menu, and the BAG, laid out like Emerald's: Alex's bag, the PAINTINGS pocket, the list. VIEW shows a painting in 3D again. |
 | `src/controls.ts` | Keyboard → GBA-style buttons (`up`, `a`, `b`, …). Touch buttons can call the same `press`/`release`. |
 | `src/main.ts` | Creates the 240×160 game and scales it up by whole numbers to keep pixels crisp. |
 
@@ -60,6 +64,11 @@ townhouses, the Mosteiro, the memorial, trees, the tram and so on.
   overwrite a PNG that's already there unless you add `--force`, so drawing
   from code never throws away hand edits. `--out /some/dir` draws somewhere
   else, to compare.
+- **`art/paintings/`** holds Alex's watercolours, cropped from their photos. `python3
+  art/paintings.py` writes the big picture the 3D showcase loads and the little pixel version
+  (`public/assets/paintings/`), both cropped to the same shape so one can turn into the other.
+  The little versions in the room are drawn in `art/draw/studio.py` (the raccoon averaged down
+  from the painting, the lantern by hand); run it, then `art/pack.py`, then `art/paintings.py`.
 - **`art/cars/`** holds the cars, cut from generated pixel art with
   `art/cut_sprite.py`; `art/draw/street.py` repaints them in more colours.
 

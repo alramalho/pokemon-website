@@ -36,7 +36,7 @@ export function slicePlayer(scene: Phaser.Scene) {
  * side facing left, up) by three rows (standing, then the two steps) of 16×24 frames, each boxed
  * by a 1px cyan line. Use the name as an NPC's `sprite` in maps.ts.
  */
-const NPCS = ['mom', 'grandma', 'old-beard', 'old-cap', 'old-bald', 'old-grey'];
+const NPCS = ['mom', 'grandma', 'old-beard', 'old-cap', 'old-bald', 'old-grey', 'kid-alex'];
 
 /**
  * Animals drawn for this game (by the scripts in art/), one sheet each: 32×32 frames, a row

@@ -1,0 +1,44 @@
+/**
+ * Alex's paintings in the game, and the bag they go in once collected.
+ *
+ * Each painting stands in the room as part of a piece of the Lisbon sheet (on the easel, in a
+ * frame), drawn by art/draw/studio.py; `at` and `size` say where, in pixels inside the piece, so
+ * the 3D painting can lift off exactly from there (src/showcase/). Once it's in the bag the room
+ * shows the `empty` piece instead. The pictures themselves: art/paintings.py.
+ */
+import type { PropName } from './props';
+
+export type Painting = 'raccoon' | 'lantern';
+
+export interface PaintingDef {
+  name: string; // in the game's text: 'RACCOON'
+  title: string; // under the scroll: 'Raccoon'
+  caption: string;
+  piece: PropName;
+  empty: PropName;
+  at: [x: number, y: number];
+  size: [width: number, height: number];
+  gone: string[]; // what you see where it was, once it's yours
+  about: string; // in the BAG
+}
+
+export const PAINTINGS: Record<Painting, PaintingDef> = {
+  raccoon: {
+    name: 'RACCOON', title: 'Raccoon', caption: 'Watercolour by Alex',
+    piece: 'easel', empty: 'easel-empty', at: [6, 2], size: [20, 28],
+    gone: ['A blank canvas on the easel, waiting for the next idea.'],
+    about: 'A watercolour of a raccoon. That mask...',
+  },
+  lantern: {
+    name: 'LANTERN', title: 'Lantern', caption: 'Watercolour by Alex',
+    piece: 'lantern-frame', empty: 'lantern-frame-empty', at: [8, 3], size: [16, 24],
+    gone: ['An empty frame. There is a pale patch where the painting was.'],
+    about: 'A paper lantern, glowing in a tree.',
+  },
+};
+
+export const paintingImage = (painting: Painting) => new URL(`assets/paintings/${painting}.jpg`, location.href).href;
+export const paintingMini = (painting: Painting) => new URL(`assets/paintings/${painting}-mini.png`, location.href).href;
+
+/** What you've collected, in the order you found it. Kept for the session. */
+export const bag: Painting[] = [];

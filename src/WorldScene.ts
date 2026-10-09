@@ -5,7 +5,11 @@ import { Dialogue, TEXT_STYLE } from './Dialogue';
 import { play } from './sound';
 import LISBON from './lisbon-sheet.json';
 import { MAPS, type Facing, type GameMap, type MapId, type Npc, type Prop } from './maps';
+import { bag, PAINTINGS, paintingImage, paintingMini, type Painting } from './paintings';
 import { propFootprint } from './props';
+import { onPage } from './onPage';
+import { showPainting, type InGameShowcase } from './showcase/inGame';
+import { StartMenu } from './StartMenu';
 import { RULES } from './sueca';
 import { buildTiles, SHEET_FILES, TILE, type SheetLayout, type SheetName } from './tiles';
 import { Tram } from './Tram';
@@ -22,6 +26,13 @@ const OPPOSITE: Record<Facing, Facing> = { up: 'down', down: 'up', left: 'right'
 
 interface Spawn { mapId: MapId; x: number; y: number; facing: Facing }
 const START: Spawn = { mapId: 'bedroom', x: 5, y: 4, facing: 'down' };
+// While developing, ?start=studio,7,8,up starts somewhere else (handy for screenshots).
+const DEV_START: Spawn | undefined = (() => {
+  const start = import.meta.env.DEV && new URLSearchParams(location.search).get('start');
+  if (!start) return undefined;
+  const [mapId, x, y, facing = 'down'] = start.split(',');
+  return { mapId: mapId as MapId, x: Number(x), y: Number(y), facing: facing as Facing };
+})();
 
 /**
  * One scene runs every map. Walking through a door or down the stairs
@@ -39,6 +50,8 @@ export class WorldScene extends Phaser.Scene {
   private propFeet = new Set<string>(); // "x,y" of every tile a prop blocks
   private tram?: Tram;
   private dialogue!: Dialogue;
+  private startMenu!: StartMenu;
+  private showcase?: InGameShowcase; // one of Alex's paintings, lifted out of the game
 
   private tx = 0;
   private ty = 0;
@@ -66,8 +79,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   create(data: Partial<Spawn>) {
-    const firstVisit = !data.mapId;
-    const spawn = { ...START, ...data };
+    const firstVisit = !data.mapId && !DEV_START;
+    const spawn = { ...START, ...DEV_START, ...data };
     this.map = MAPS[spawn.mapId];
 
     // A restarted scene keeps its fields, so reset the per-map state.
@@ -77,6 +90,7 @@ export class WorldScene extends Phaser.Scene {
     this.props = [];
     this.propFeet.clear();
     this.tram = undefined;
+    this.showcase = undefined;
 
     if (!this.textures.exists('mom')) {
       slicePlayer(this);
@@ -111,7 +125,9 @@ export class WorldScene extends Phaser.Scene {
     //    far down the screen it stands, so you pass behind a tree and in front of its trunk.
     for (const prop of this.map.props ?? []) {
       const foot = propFootprint(prop.sprite, prop.x, prop.y);
-      const sprite = this.add.image(prop.x * TILE, prop.y * TILE, 'lisbon', prop.sprite)
+      // A painting that's in the bag has left its easel or frame empty.
+      const frame = prop.painting && bag.includes(prop.painting) ? PAINTINGS[prop.painting].empty : prop.sprite;
+      const sprite = this.add.image(prop.x * TILE, prop.y * TILE, 'lisbon', frame)
         .setOrigin(0, 0)
         .setFlipX(prop.flip ?? false)
         .setDepth(foot.bottom + 0.5);
@@ -156,6 +172,7 @@ export class WorldScene extends Phaser.Scene {
 
     // 4. Interface drawn above the world.
     this.dialogue = new Dialogue(this);
+    this.startMenu = new StartMenu(this, ['BAG', 'EXIT']);
     this.turboBadge = this.add.text(this.cameras.main.width - 4, 3, '>> x' + TURBO, { ...TEXT_STYLE, color: '#f8f8f8', shadow: { offsetX: 1, offsetY: 1, color: '#383850', fill: true } })
       .setOrigin(1, 0)
       .setScrollFactor(0)
@@ -165,8 +182,8 @@ export class WorldScene extends Phaser.Scene {
 
     if (firstVisit) {
       this.dialogue.open(EMBEDDED
-        ? ['Welcome! Walk with the + pad.', 'Press A to look at things and talk.', 'Hold B to run.']
-        : ['Welcome! Walk with the arrow keys.', 'Press Z to look at things and talk.', 'Hold X to run, and Space to speed everything up.']);
+        ? ['Welcome! Walk with the + pad.', 'Press A to look at things and talk.', 'Hold B to run, and press START for your BAG.']
+        : ['Welcome! Walk with the arrow keys.', 'Press Z to look at things and talk.', 'Hold X to run, and Space to speed everything up.', 'Enter is START: your BAG is in there.']);
     }
   }
 
@@ -187,11 +204,24 @@ export class WorldScene extends Phaser.Scene {
     const action = pressed.has('a');
     if (this.leaving) return;
 
+    if (this.showcase) {
+      for (const button of ['a', 'b'] as const) if (pressed.has(button)) this.showcase.press(button);
+      return;
+    }
+    if (this.startMenu.isOpen) {
+      this.startMenu.input(pressed);
+      return;
+    }
     if (this.dialogue.isOpen) {
       this.dialogue.input(pressed);
       return;
     }
     if (this.moving) return;
+    if (pressed.has('start')) {
+      this.walking = false;
+      this.startMenu.open((choice) => choice === 'BAG' && this.openBag());
+      return;
+    }
     if (action) {
       this.interact();
       return;
@@ -293,7 +323,42 @@ export class WorldScene extends Phaser.Scene {
     const lines = this.map.talk.find((t) => t.x === x && t.y === y)?.lines
       ?? (prop && (prop.lines ?? this.map.look[prop.sprite]))
       ?? this.map.look[this.map.rows[y]?.[x] ?? ''];
+    if (prop?.painting) {
+      const entry = this.props.find((p) => p.prop === prop)!;
+      if (bag.includes(prop.painting)) this.dialogue.open(PAINTINGS[prop.painting].gone);
+      else this.lookAtPainting(entry, prop.painting);
+      return;
+    }
     if (lines) this.dialogue.open(lines);
+  }
+
+  /**
+   * Lift one of Alex's paintings out of the room and show it in 3D (src/showcase/). The world
+   * waits meanwhile, passing A and B on; A collects it into the bag, B puts it back.
+   */
+  private lookAtPainting(entry: (typeof this.props)[number], painting: Painting) {
+    const def = PAINTINGS[painting];
+    const { sprite } = entry;
+    this.showcase = showPainting({
+      image: paintingImage(painting),
+      mini: paintingMini(painting),
+      title: def.title,
+      caption: def.caption,
+      from: onPage(this, sprite.x + def.at[0], sprite.y + def.at[1], def.size[0], def.size[1]),
+      home: onPage(this, this.player.x - 8, this.player.y - 21, 16, 21),
+    }, {
+      onReady: () => sprite.setFrame(def.empty),
+      onClose: (choice) => {
+        this.showcase = undefined;
+        if (choice === 'leave') {
+          sprite.setFrame(def.piece);
+          return;
+        }
+        bag.push(painting);
+        play('item');
+        this.dialogue.open([`You got the ${def.name} watercolour!`, `You put it in your BAG.`]);
+      },
+    });
   }
 
   /** ZÉ offers you his seat at the card table. */
@@ -306,6 +371,21 @@ export class WorldScene extends Phaser.Scene {
       } else {
         this.dialogue.open(['ZÉ: Ai, my poor back...']);
       }
+    });
+  }
+
+  /** START → BAG: fade out to the bag; this scene sleeps until BagScene wakes it. */
+  private openBag() {
+    this.leaving = true;
+    const camera = this.cameras.main;
+    camera.fadeOut(150, 0, 0, 0);
+    camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.events.once(Phaser.Scenes.Events.WAKE, () => {
+        this.leaving = false;
+        camera.fadeIn(150, 0, 0, 0);
+      });
+      this.scene.launch('bag');
+      this.scene.sleep();
     });
   }
 

@@ -7,6 +7,8 @@ colours, so the old folk look like the ones playing cards in any Lisbon garden.
     old-cap    (ZÉ) the policeman's cap flattened into a grey tweed flat cap; a beige cardigan
     old-bald   (QUIM) dark braces over his white shirt, brown trousers
     old-grey   (MANEL) his spiky blue hair combed down, grey; a burgundy waistcoat, light shirt
+    kid-alex   little Alex, in the arts studio: Alex's dark messy hair, a mustard t-shirt with
+               paint on it, denim shorts, red trainers
 
 Writes public/assets/npcs-lisbon.png: one block per person, three columns (down, side facing
 left, up) by three rows (standing, then the two steps), each 16×24 frame boxed by a 1px cyan
@@ -14,7 +16,7 @@ line that the game skips (characters.ts). That PNG is the one to touch up by han
 won't overwrite it unless you add --force.
 
     python3 art/npcs_lisbon.py [--force] [--preview /some/dir]
-    python3 art/npcs_lisbon.py --only mom      # redraw just her block, keeping everyone else
+    python3 art/npcs_lisbon.py --only mom      # redraw just her block (or add it), keeping everyone else
 """
 import argparse
 from pathlib import Path
@@ -35,6 +37,7 @@ PEOPLE = {
     'old-cap': ((2, 0), True),
     'old-bald': ((24, 0), False),
     'old-grey': ((4, 8), False),
+    'kid-alex': ((16, 8), True),
 }
 DIRECTIONS = [('down', 0), ('side', 1), ('up', 3)]  # and the row of each in Emerald's sheet
 POSES = [0, 1, 3]  # the columns in Emerald's sheet: standing, left foot, right foot
@@ -91,12 +94,22 @@ RECOLOUR = {
             '#7b7342': '#4c4c54', '#3a3a19': '#2c2c32',                         # dark grey trousers
         }),
     ],
+    'kid-alex': [
+        ((0, 10), {'#521000': '#1a120e', '#944129': '#473529', '#ce6952': '#6b5443'}),  # Alex's hair
+        ((10, 18), {'#4a497b': '#a8741c', '#9ca2c6': '#e8b030', '#ced3e7': '#f8d868'}),  # mustard t-shirt
+        ((13, 18), {'#000000': '#283868'}),                                             # denim shorts
+        ((14, 18), {'#103800': '#7a2020', '#427900': '#e04848'}),                       # red trainers
+    ],
 }
 
 # Prints: (rows from the top of the sprite, the colours printed on, the print colour). A dot
 # every few pixels on a slant, which at this size reads as a small flower print.
 PRINT = {
-    'mom': ((11, 20), {'#f4f2ec', '#ffffff', '#c8cedb'}, '#2d3c63'),   # …with navy flowers
+    'mom': [((11, 20), {'#f4f2ec', '#ffffff', '#c8cedb'}, '#2d3c63', 5)],   # …with navy flowers
+    'kid-alex': [                                                           # paint on his t-shirt
+        ((11, 15), {'#e8b030', '#f8d868'}, '#3c6cd0', 13),
+        ((12, 15), {'#e8b030', '#f8d868'}, '#d84040', 17),
+    ],
 }
 
 # Changes of shape, per person and direction: rows from the top of the sprite (so they follow
@@ -105,6 +118,7 @@ INK = {
     'O': '#0e0e12', 'B': '#22222a', 'L': '#3a3a44',    # the boina: black wool
     'X': '#2a2a30',                                      # braces
     'a': '#3c3c44', 'b': '#a3a3ab', 'c': '#d6d6da',      # Manel's grey hair (after recolouring)
+    'H': '#1a120e', 'T': '#473529',                      # little Alex's tufts
 }
 SHAPE = {
     'old-beard': {  # a black boina, with its little stalk, sitting on the bald top
@@ -121,6 +135,11 @@ SHAPE = {
         'down': (11, ['.....X....X.....', '.....X....X.....', '.....X....X.....']),
         'up': (11, ['.....X....X.....', '.....X....X.....', '.....X....X.....']),
         'side': (11, ['.......X........', '.......X........', '.......X........']),
+    },
+    'kid-alex': {  # tufts sticking up out of the top, like Alex's
+        'down': (-1, ['......H..H......', '.....HTHHTH.....']),
+        'up': (-1, ['.....H...H......', '.....HTHHTH.....']),
+        'side': (-1, ['.......H..H.....', '......HTHHTH....']),
     },
     'old-grey': {  # the spikes combed down into a neat grey head of hair
         'down': (0, ['________________', '_____aaaaaa_____', '___abbcbbcbba___']),
@@ -152,12 +171,11 @@ def remake(name, direction, frame):
                 p = px[x, y]
                 if p[3] and p[:3] in table:
                     px[x, y] = table[p[:3]] + (255,)
-    if name in PRINT:
-        (y0, y1), ground, ink = PRINT[name]
+    for (y0, y1), ground, ink, every in PRINT.get(name, []):
         ground = {hexrgb(c) for c in ground}
         for y in range(max(0, top + y0), min(H, top + y1)):
             for x in range(W):
-                if px[x, y][3] and px[x, y][:3] in ground and (x + 2 * (y - top)) % 5 == 0:
+                if px[x, y][3] and px[x, y][:3] in ground and (x + 2 * (y - top)) % every == 0:
                     px[x, y] = hexrgb(ink) + (255,)
     if name in SHAPE and direction in SHAPE[name]:
         offset, rows = SHAPE[name][direction]
@@ -200,6 +218,11 @@ if __name__ == '__main__':
     if args.only:
         sheet = Image.open(OUT).convert('RGBA')
         i = list(PEOPLE).index(args.only)
+        width = (i * 3 + 3) * (W + 1) + 1
+        if sheet.width < width:  # someone new: widen the sheet for their block
+            wider = Image.new('RGBA', (width, sheet.height), (0, 255, 255, 255))
+            wider.paste(sheet, (0, 0))
+            sheet = wider
         for d, (direction, _) in enumerate(DIRECTIONS):
             for pose in range(3):
                 x, y = 1 + (i * 3 + d) * (W + 1), 1 + pose * (H + 1)

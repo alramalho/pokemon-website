@@ -117,6 +117,14 @@ const TILESETS: Record<TilesetName, Record<string, TileDef>> = {
     d: { kind: 'stamp', sheet: 'lisbon', at: lisbon('dining').at, size: [6, 6], solid: ['......', '......', '.####.', '.####.', '......', '......'] }, // table and chairs on a square rug (art/interior_lisbon.py)
     M: { kind: 'stamp', at: [10, 32], size: [2, 1], solid: false }, // doormat
     o: { kind: 'stretch', sheet: 'lisbon', at: lisbon('arraiolos').at }, // an Arraiolos rug
+    // The studio's floor, with things on it
+    '1': { kind: 'tile', sheet: 'lisbon', at: lisbon('floor-splat').at }, // splashes of paint
+    '2': { kind: 'tile', sheet: 'lisbon', at: lisbon('floor-drips').at }, // drips of yellow
+    '3': { kind: 'tile', sheet: 'lisbon', at: lisbon('floor-paper').at }, // a dropped sketch and a crumpled one
+    '5': { kind: 'tile', sheet: 'lisbon', at: lisbon('floor-footprints').at }, // small blue footprints
+    '6': { kind: 'tile', sheet: 'lisbon', at: lisbon('floor-brush').at }, // a dropped brush
+    '7': { kind: 'tile', sheet: 'lisbon', at: lisbon('floor-tubes').at }, // squeezed tubes of paint
+    x: { kind: 'stretch', sheet: 'lisbon', at: lisbon('drop-cloth').at, joins: '123567' }, // a paint-spattered drop cloth
   },
 };
 

@@ -44,6 +44,29 @@ export const PROPS = {
   bush: { feet: ['..', '##'] },
   shrub: { feet: ['#'] },
   cedar: { feet: ['..', '..', '##'], fade: true },
+  // The arts studio. Things on the wall stand in its bottom row, so they can be looked at from the floor.
+  corkboard: { feet: ['..', '##'] },
+  'studio-shelf': { feet: ['..', '##'] },
+  'lantern-frame': { feet: ['..', '##'] },
+  'lantern-frame-empty': { feet: ['..', '##'] },
+  'stairs-closed': { feet: ['...', '###'] },
+  bunting: { feet: ['...'] },
+  ladder: { feet: ['.', '#'] },
+  canvases: { feet: ['.', '#'] }, // leaning on the wall
+  guitar: { feet: ['.', '#'] },
+  monstera: { feet: ['.', '#'] },
+  easel: { feet: ['..', '##', '##'] },
+  'easel-empty': { feet: ['..', '##', '##'] },
+  'paint-table': { feet: ['###', '###'] },
+  stool: { feet: ['#'] },
+  boxes: { feet: ['##', '##'] },
+  camera: { feet: ['.', '#'] },
+  'tinker-desk': { feet: ['##', '##'] },
+  skateboard: { feet: ['#'] },
+  'paint-tins': { feet: ['#'] },
+  'book-pile': { feet: ['#'] },
+  beanbag: { feet: ['##', '##'] },
+  bucket: { feet: ['#'] },
 } satisfies Partial<Record<LisbonPiece, PropDef>>;
 
 export type PropName = keyof typeof PROPS;

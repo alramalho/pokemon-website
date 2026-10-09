@@ -3,7 +3,7 @@
  * buttons around the game. Every input source calls press()/release(), and the game only ever
  * asks about buttons. It lives outside Phaser so held keys survive map changes.
  */
-export type Button = 'up' | 'down' | 'left' | 'right' | 'a' | 'b' | 'fast';
+export type Button = 'up' | 'down' | 'left' | 'right' | 'a' | 'b' | 'start' | 'fast';
 
 /** Whether the game runs inside the Game Boy on alexramalho.dev (see the message listener below). */
 export const EMBEDDED = window.parent !== window;
@@ -16,7 +16,7 @@ const KEYS: Record<string, Button> = {
   ArrowDown: 'down', KeyS: 'down',
   ArrowLeft: 'left', KeyA: 'left',
   ArrowRight: 'right', KeyD: 'right',
-  KeyZ: 'a', Enter: 'a',
+  KeyZ: 'a', Enter: 'start', // Enter is START, as on Emerald emulators
   KeyX: 'b', Escape: 'b', Backspace: 'b',
   Space: 'fast', // hold to speed the game up, like an emulator's turbo
 };
@@ -81,7 +81,7 @@ window.addEventListener('message', (event) => {
   const data = event.data;
   const button: Button | undefined =
     data?.kind === 'button' ? data.button : data?.kind === 'key' ? KEYS[data.code] : undefined;
-  if (!button || !['up', 'down', 'left', 'right', 'a', 'b', 'fast'].includes(button)) return;
+  if (!button || !['up', 'down', 'left', 'right', 'a', 'b', 'start', 'fast'].includes(button)) return;
   if (data.down) press(button);
   else release(button);
 });
