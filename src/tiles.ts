@@ -114,7 +114,7 @@ const TILESETS: Record<TilesetName, Record<string, TileDef>> = {
     c: { kind: 'stamp', at: [9, 42], size: [1, 3], solid: ['#', '#', '.'] }, // PC and its chair
     b: { kind: 'stamp', at: [8, 49], size: [3, 2], solid: ['.#.', '.#.'] }, // bed
     K: { kind: 'stamp', at: [8, 38], size: [5, 2], solid: true }, // kitchen (stray shelf painted out of the sheet)
-    d: { kind: 'stamp', at: [8, 35], size: [6, 3], solid: ['.####.', '.####.', '......'] }, // table on a rug
+    d: { kind: 'stamp', sheet: 'lisbon', at: lisbon('dining').at, size: [6, 6], solid: ['......', '......', '.####.', '.####.', '......', '......'] }, // table and chairs on a square rug (art/interior_lisbon.py)
     M: { kind: 'stamp', at: [10, 32], size: [2, 1], solid: false }, // doormat
     o: { kind: 'stretch', sheet: 'lisbon', at: lisbon('arraiolos').at }, // an Arraiolos rug
   },

@@ -10,6 +10,9 @@ public/assets/interior-lisbon.png, in which:
     so outlines drawn in the floor's dark line colour stay.
   - the blue rug under the dining table becomes an Arraiolos: cream, terracotta and navy.
 
+It also writes art/pieces/dining.png: that table and its chairs on a square rug, closed all
+round (Emerald's runs on into the wall above). Run art/pack.py after it.
+
     python3 art/interior_lisbon.py
 """
 from collections import deque
@@ -21,6 +24,7 @@ GAME = Path(__file__).resolve().parents[1]
 SRC = GAME / 'public' / 'assets' / 'emerald' / 'interior.png'
 PARQUET = GAME / 'art' / 'pieces' / 'parquet.png'
 OUT = GAME / 'public' / 'assets' / 'interior-lisbon.png'
+DINING = GAME / 'art' / 'pieces' / 'dining.png'  # the table and chairs on a square rug
 T = 16
 
 
@@ -91,6 +95,34 @@ def main():
                 px[x, y] = RUG[px[x, y][:3]] + (255,)
     img.save(OUT)
     print(f'wrote {OUT}')
+    dining(img.crop((c * T, r * T, (c + w) * T, (r + h) * T)), parquet).save(DINING)
+    print(f'wrote {DINING} (run art/pack.py to put it in the sheet)')
+
+
+def dining(stamp, parquet):
+    """The table and chairs on a square rug. Emerald's rug is a wide strip that runs on into the
+    wall above, with no top border; this one is as tall as it is wide, closed all round with its
+    bottom border, and the furniture sits in its middle."""
+    size = stamp.width
+    out = Image.new('RGBA', (size, size))
+    sp, op, pq = stamp.load(), out.load(), parquet.load()
+    border = stamp.height - 8  # the bottom border: cream, line, cream, line, cream, then floor
+    for y in range(size):
+        # The bottom border upside down, then the plain middle, then the bottom border.
+        sy = border + 7 - y if y < 8 else border - 8 if y < size - 8 else border + y - (size - 8)
+        for x in range(size):
+            floor = not (3 <= x < size - 3 and 3 <= y < size - 3)
+            op[x, y] = pq[x % T, y % T] if floor else sp[x, sy]
+    # The furniture: everything on the old rug that isn't rug, moved down to the middle.
+    wool = set(RUG.values())
+    rows = [y for y in range(border) for x in range(8, size - 8) if sp[x, y][:3] not in wool]
+    top, bottom = min(rows), max(rows)
+    dy = (size - (bottom - top + 1)) // 2 - top
+    for y in range(top, bottom + 1):
+        for x in range(8, size - 8):
+            if sp[x, y][:3] not in wool:
+                op[x, y + dy] = sp[x, y]
+    return out
 
 
 if __name__ == '__main__':

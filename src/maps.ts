@@ -81,12 +81,12 @@ export const MAPS: Record<MapId, GameMap> = {
     rows: [
       'UUU#W#k#####',
       'UUUwWwkKKKKK',
-      '_______KKKKK',
-      '____________',
+      '_ddddddKKKKK',
       '_dddddd_____',
       '_dddddd_____',
       '_dddddd_____',
-      '____________',
+      '_dddddd_____',
+      '_dddddd_____',
       '______MM____',
     ],
     warps: [
