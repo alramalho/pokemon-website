@@ -22,11 +22,12 @@ import garden
 import ground
 import interior
 import mosteiro
+import office
 import street
 import studio
 from common import GAME, TILE, Canvas
 
-PIECES = {name: (w, h, draw) for module in (bag, buildings, ground, street, mosteiro, garden, interior, studio) for name, w, h, draw in module.PIECES}
+PIECES = {name: (w, h, draw) for module in (bag, buildings, ground, street, mosteiro, garden, interior, studio, office) for name, w, h, draw in module.PIECES}
 
 
 def draw_piece(name: str) -> Image.Image:

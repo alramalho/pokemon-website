@@ -1,0 +1,140 @@
+"""The WORK building: an office with one desk per job Alex has had, each with its company on the
+monitor (in the company's colours, with a tiny version of its logo), an office chair, and a few
+things on the walls: a whiteboard, a water cooler."""
+from common import Canvas
+from studio import CANVAS, DARK, LEAF, METAL, PAINT, PINE, ellipse, line, outline_all
+
+DESK = ('#b8bcc4', '#d4d8de', '#eceef2', '#f8f9fb')  # a white office desk, lit from the left
+
+
+def desk(screen):
+    """3×2: a white desk with a monitor (its screen drawn by `screen`), a keyboard, a mouse, a mug
+    and some papers."""
+    def draw(c: Canvas):
+        dark, mid, light, pale = DESK
+        c.rect(light, 0, 9, 48, 12)                                        # the top
+        c.hline(pale, 0, 47, 9)
+        c.rect(mid, 0, 21, 48, 3)                                          # the front
+        c.hline(dark, 0, 47, 23)
+        for x in (2, 42):
+            c.rect(METAL[1], x, 24, 4, 8)                                  # legs
+            c.vline(METAL[0], x + 3, 24, 31)
+        # The monitor: a dark frame round its screen, on a stand.
+        c.rect(DARK[1], 12, 0, 22, 15)
+        c.hline(DARK[3], 12, 33, 0)
+        c.rect(DARK[0], 21, 15, 4, 2)
+        c.rect(DARK[1], 18, 17, 10, 1)
+        screen(c, 14, 2, 18, 11)
+        # Keyboard and mouse.
+        c.rect(METAL[3], 14, 18, 18, 3)
+        for x in range(15, 31, 2):
+            c.dot(METAL[1], x, 19)
+        ellipse(c, METAL[3], 36, 19.5, 1.6, 1.4)
+        # A mug, and papers.
+        c.rect(CANVAS[2], 39, 11, 4, 5)
+        c.vline(CANVAS[0], 42, 11, 15)
+        c.dot(CANVAS[1], 43, 13)
+        c.rect('#6a4030', 40, 11, 2, 1)
+        c.rect(CANVAS[2], 3, 12, 8, 6)
+        c.rect(CANVAS[1], 5, 11, 8, 6)
+        for y in (13, 15):
+            c.hline(METAL[1], 6, 11, y)
+        outline_all(c, 48, 32)
+    return draw
+
+
+def armin(c: Canvas, x, y, w, h):
+    """armin: blue, and a chat bubble (it talks to customers)."""
+    c.rect('#4f62f0', x, y, w, h)
+    c.rect('#6c7cf8', x, y, w, 2)
+    c.rect(PAINT['white'], x + 5, y + 3, 9, 5)
+    c.dot(PAINT['white'], x + 6, y + 8)
+    for dx in (7, 9, 11):
+        c.dot('#4f62f0', x + dx, y + 5)
+
+
+def gnosis(c: Canvas, x, y, w, h):
+    """Gnosis Pay: deep violet, and its card."""
+    c.rect('#3a22c8', x, y, w, h)
+    c.rect('#5a44e0', x, y, w, 2)
+    c.rect('#f4f2ff', x + 4, y + 3, 10, 6)
+    c.rect('#e0b040', x + 5, y + 5, 2, 2)                                  # the chip
+    c.hline('#8a7ae8', x + 9, x + 12, y + 7)
+
+
+def hippo(c: Canvas, x, y, w, h):
+    """Hippo AI: white, and a hippo's face in pink and orange."""
+    c.rect('#fbf6f2', x, y, w, h)
+    ellipse(c, '#f0688a', x + 9, y + 6, 5, 4)
+    ellipse(c, '#fbf6f2', x + 9, y + 6, 3.6, 2.8)
+    c.dot('#f59a4a', x + 5, y + 1)                                         # its ears
+    c.dot('#f59a4a', x + 13, y + 1)
+    c.dot('#f0688a', x + 7, y + 5)                                         # eyes
+    c.dot('#f0688a', x + 11, y + 5)
+    c.hline('#f59a4a', x + 7, x + 11, y + 8)                               # its snout
+
+
+def volkswagen(c: Canvas, x, y, w, h):
+    """Volkswagen: dark, and a round badge with a V over a W."""
+    c.rect('#0e2632', x, y, w, h)
+    ellipse(c, '#e8eef2', x + 9, y + 5.5, 4.5, 4.5)
+    ellipse(c, '#0e2632', x + 9, y + 5.5, 3.5, 3.5)
+    line(c, '#e8eef2', x + 7, y + 3, x + 9, y + 6)                         # V
+    line(c, '#e8eef2', x + 11, y + 3, x + 9, y + 6)
+    line(c, '#e8eef2', x + 6, y + 5, x + 7, y + 8)                         # W
+    line(c, '#e8eef2', x + 12, y + 5, x + 11, y + 8)
+
+
+def chair(c: Canvas):
+    """1×1: an office chair, from behind: its back, the seat, five feet on wheels."""
+    c.rect(DARK[1], 3, 0, 10, 8)
+    c.hline(DARK[3], 4, 11, 0)
+    c.vline(DARK[2], 3, 1, 7)
+    c.rect(DARK[2], 2, 8, 12, 3)
+    c.rect(METAL[0], 7, 11, 2, 2)
+    for x in (2, 5, 10, 13):
+        c.dot(METAL[0], x, 14)
+    c.hline(METAL[0], 3, 12, 13)
+    outline_all(c, 16, 16)
+
+
+def whiteboard(c: Canvas):
+    """2×2 on the wall: a whiteboard of boxes and arrows, and sticky notes."""
+    c.rect(METAL[2], 1, 3, 30, 22)
+    c.rect(CANVAS[2], 2, 4, 28, 19)
+    for bx, by in ((4, 6), (14, 6), (9, 15)):                              # boxes, joined by arrows
+        c.outline('#3c6cd0', bx, by, 7, 5)
+    line(c, '#3c6cd0', 11, 8, 13, 8)
+    line(c, '#d84040', 8, 11, 11, 14)
+    line(c, '#d84040', 17, 11, 15, 14)
+    c.rect('#f8e070', 23, 6, 5, 5)
+    c.rect('#f0a0c0', 23, 13, 5, 5)
+    c.rect(METAL[1], 2, 23, 28, 2)                                         # the ledge, with pens
+    c.hline('#d84040', 6, 8, 23)
+    c.hline('#3c6cd0', 11, 13, 23)
+    outline_all(c, 32, 32)
+
+
+def water_cooler(c: Canvas):
+    """1×2: a water cooler, its blue bottle upside down on top."""
+    c.rect('#a8d4f0', 4, 1, 8, 9)
+    c.vline('#d4ecfa', 5, 2, 8)
+    c.hline('#78b0d8', 4, 11, 9)
+    c.rect(METAL[3], 3, 10, 10, 20)
+    c.vline(METAL[2], 12, 10, 29)
+    c.rect('#3c6cd0', 5, 14, 2, 2)
+    c.rect('#d84040', 9, 14, 2, 2)
+    c.rect(METAL[1], 4, 18, 8, 2)
+    outline_all(c, 16, 32)
+
+
+# (name, width, height in tiles, draw)
+PIECES = [
+    ('desk-armin', 3, 2, desk(armin)),
+    ('desk-gnosis', 3, 2, desk(gnosis)),
+    ('desk-hippo', 3, 2, desk(hippo)),
+    ('desk-volkswagen', 3, 2, desk(volkswagen)),
+    ('office-chair', 1, 1, chair),
+    ('whiteboard', 2, 2, whiteboard),
+    ('water-cooler', 1, 2, water_cooler),
+]

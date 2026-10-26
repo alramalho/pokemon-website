@@ -25,7 +25,7 @@ import type { Flag } from './story';
 import type { TilesetName } from './tiles';
 
 export type Facing = 'up' | 'down' | 'left' | 'right';
-export type MapId = 'bedroom' | 'living' | 'largo' | 'studio' | 'garden';
+export type MapId = 'bedroom' | 'living' | 'largo' | 'studio' | 'garden' | 'work';
 
 interface When { flag?: Flag; unless?: Flag }
 export interface Warp extends When { x: number; y: number; to: MapId; toX: number; toY: number; facing: Facing }
@@ -187,13 +187,13 @@ export const MAPS: Record<MapId, GameMap> = {
     warps: [
       { x: 18, y: 34, to: 'living', toX: 6, toY: 7, facing: 'up' },
       { x: 6, y: 28, to: 'studio', toX: 7, toY: 8, facing: 'up' },
+      { x: 43, y: 30, to: 'work', toX: 7, toY: 8, facing: 'up' },
       // The convent's garden, once the grandma has opened its gate.
       { x: 46, y: 21, to: 'garden', toX: 1, toY: 13, facing: 'right', flag: 'garden-open' },
       { x: 46, y: 22, to: 'garden', toX: 1, toY: 14, facing: 'right', flag: 'garden-open' },
     ],
     changes: [{ flag: 'garden-open', x: 46, y: 21, rows: ['G', 'G'] }], // the gate stands open
     talk: [
-      { x: 43, y: 30, lines: ['WORK', 'Opening soon!'] },
       {
         x: 2, y: 33,
         lines: [
@@ -491,6 +491,78 @@ export const MAPS: Record<MapId, GameMap> = {
       bush: ['A bush, clipped round as a ball.'],
       lamp: ['A garden lamp, the old Lisbon kind.'],
       cat: ['The cat is asleep on the warm stones. It does not care that you are here.'],
+    },
+  },
+
+  // The WORK building: an office, a desk for each job Alex has had, the newest by the windows.
+  // Each desk's monitor shows its company; look at one for the job.
+  work: {
+    name: 'WORK',
+    tileset: 'interior',
+    ground: '_',
+    rows: [
+      '#W########k##W#',
+      'wWwwwwwwwwkwwWw',
+      '_______________',
+      '_______________',
+      '_______________',
+      '_______________',
+      '_______________',
+      '_______________',
+      '_______________',
+      '_______MM______',
+    ],
+    warps: [
+      { x: 7, y: 9, to: 'largo', toX: 43, toY: 31, facing: 'down' },
+      { x: 8, y: 9, to: 'largo', toX: 43, toY: 31, facing: 'down' },
+    ],
+    talk: [],
+    npcs: [],
+    props: [
+      { x: 5, y: 0, sprite: 'whiteboard' },
+      { x: 0, y: 2, sprite: 'monstera' },
+      { x: 14, y: 2, sprite: 'water-cooler' },
+      {
+        x: 1, y: 3, sprite: 'desk-armin',
+        lines: [
+          'AI LEAD at ARMIN (chatarmin.com).',
+          'May 2025 to May 2026. Remote.',
+          'Building the top customer-experience AI.',
+        ],
+      },
+      {
+        x: 11, y: 3, sprite: 'desk-gnosis',
+        lines: ['SENIOR SOFTWARE ENGINEER at GNOSIS PAY.', 'June 2024 to October 2025. Freelance.'],
+      },
+      {
+        x: 1, y: 6, sprite: 'desk-hippo',
+        lines: [
+          'CTO at the HIPPO AI FOUNDATION.',
+          'January 2023 to January 2024. Berlin.',
+          'Grew its community from nothing to 2,000+ members, 600+ of them researchers.',
+          'Redesigned hippoai.org, and built askpaper.ai, a research RAG system: 0 to 10k users in under 9 months.',
+        ],
+      },
+      {
+        x: 11, y: 6, sprite: 'desk-volkswagen',
+        lines: [
+          'SOFTWARE ENGINEER at VOLKSWAGEN.',
+          'January 2020 to December 2022. Berlin.',
+          'Data and full-stack engineering on 4+ internal products, and one big data product across 12 brands.',
+        ],
+      },
+      { x: 2, y: 5, sprite: 'office-chair' },
+      { x: 12, y: 5, sprite: 'office-chair' },
+      { x: 2, y: 8, sprite: 'office-chair' },
+      { x: 12, y: 8, sprite: 'office-chair' },
+    ],
+    look: {
+      W: ['Lisbon light on the screens.'],
+      k: ["It's a clock. It says it's time to ship."],
+      whiteboard: ['Boxes, arrows, and two sticky notes.', 'One says SHIP IT. The other says SHIP IT AGAIN.'],
+      monstera: ['A monstera. Somebody waters it every Friday.'],
+      'water-cooler': ['The water cooler. All the best ideas start here.'],
+      'office-chair': ['An office chair. It still spins.'],
     },
   },
 };
