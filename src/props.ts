@@ -73,6 +73,11 @@ export const PROPS = {
   'office-chair': { feet: ['#'] },
   whiteboard: { feet: ['..', '##'] },
   'water-cooler': { feet: ['.', '#'] },
+  // Upstairs: a desk per project, and the wall.
+  'desk-jarvis': { feet: ['###', '###'] },
+  'desk-gameboy': { feet: ['###', '###'] },
+  chart: { feet: ['..', '##'] },
+  'big-window': { feet: ['...', '###'] },
   'book-pile': { feet: ['#'] },
   beanbag: { feet: ['##', '##'] },
   bucket: { feet: ['#'] },

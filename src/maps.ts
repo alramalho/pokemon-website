@@ -25,7 +25,7 @@ import type { Flag } from './story';
 import type { TilesetName } from './tiles';
 
 export type Facing = 'up' | 'down' | 'left' | 'right';
-export type MapId = 'bedroom' | 'living' | 'largo' | 'studio' | 'garden' | 'work';
+export type MapId = 'bedroom' | 'living' | 'largo' | 'studio' | 'garden' | 'work' | 'work-2f';
 
 interface When { flag?: Flag; unless?: Flag }
 export interface Warp extends When { x: number; y: number; to: MapId; toX: number; toY: number; facing: Facing }
@@ -495,14 +495,14 @@ export const MAPS: Record<MapId, GameMap> = {
   },
 
   // The WORK building: an office, a desk for each job Alex has had, the newest by the windows.
-  // Each desk's monitor shows its company; look at one for the job.
+  // Each desk's monitor shows its company; look at one for the job. Stairs up to his projects.
   work: {
     name: 'WORK',
     tileset: 'interior',
     ground: '_',
     rows: [
-      '#W########k##W#',
-      'wWwwwwwwwwkwwWw',
+      '#WUUU#####k##W#',
+      'wWUUUwwwwwkwwWw',
       '_______________',
       '_______________',
       '_______________',
@@ -515,6 +515,7 @@ export const MAPS: Record<MapId, GameMap> = {
     warps: [
       { x: 7, y: 9, to: 'largo', toX: 43, toY: 31, facing: 'down' },
       { x: 8, y: 9, to: 'largo', toX: 43, toY: 31, facing: 'down' },
+      { x: 3, y: 1, to: 'work-2f', toX: 3, toY: 2, facing: 'down' },
     ],
     talk: [],
     npcs: [],
@@ -562,6 +563,62 @@ export const MAPS: Record<MapId, GameMap> = {
       whiteboard: ['Boxes, arrows, and two sticky notes.', 'One says SHIP IT. The other says SHIP IT AGAIN.'],
       monstera: ['A monstera. Somebody waters it every Friday.'],
       'water-cooler': ['The water cooler. All the best ideas start here.'],
+      'office-chair': ['An office chair. It still spins.'],
+    },
+  },
+
+  // WORK 2F: a desk for each project of Alex's own, the chart of one of them, and a wide window
+  // over the Largo.
+  'work-2f': {
+    name: 'WORK 2F',
+    tileset: 'interior',
+    ground: '_',
+    rows: [
+      '#DDD#######k#W#',
+      'wDDDwwwwwwwkwWw',
+      '_______________',
+      '_______________',
+      '_______________',
+      '_______________',
+      '_______________',
+      '_______________',
+      '_______________',
+    ],
+    warps: [{ x: 3, y: 1, to: 'work', toX: 3, toY: 2, facing: 'down' }],
+    talk: [],
+    npcs: [],
+    props: [
+      { x: 6, y: 0, sprite: 'big-window' },
+      { x: 9, y: 0, sprite: 'chart' },
+      { x: 0, y: 2, sprite: 'monstera' },
+      {
+        x: 2, y: 4, sprite: 'desk-jarvis',
+        lines: [
+          'HEYJARVIS.CO (2023).',
+          'An agent-based personal assistant, built when the best model around was GPT-3.5.',
+          'It grew from nothing to hundreds of dollars a month...',
+          "...before Alex shut it down. The tech wasn't ready yet.",
+        ],
+      },
+      {
+        x: 10, y: 4, sprite: 'desk-gameboy',
+        lines: [
+          'ALEXRAMALHO.DEV (2026).',
+          "This website, as a game: Alex's corner of Odivelas, in the style of POKéMON EMERALD.",
+          "You're playing it.",
+        ],
+      },
+      { x: 3, y: 6, sprite: 'office-chair' },
+      { x: 11, y: 6, sprite: 'office-chair' },
+      { x: 12, y: 7, sprite: 'boxes' },
+    ],
+    look: {
+      W: ['Rooftops, all the way to the river.'],
+      k: ["It's a clock. It's later than you think."],
+      'big-window': ['The view over LARGO D. DINIS: the Mosteiro, the red roofs, the plane trees in the garden.'],
+      chart: ['A chart. It climbs, flattens out, and stops at a red cross.', 'A sticky note on it says: TOO EARLY.'],
+      monstera: ['A monstera. It has seen a few launches.'],
+      boxes: ['Boxes of old prototypes, stickers and T-shirts nobody ordered.'],
       'office-chair': ['An office chair. It still spins.'],
     },
   },

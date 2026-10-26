@@ -1,6 +1,7 @@
 """The WORK building: an office with one desk per job Alex has had, each with its company on the
 monitor (in the company's colours, with a tiny version of its logo), an office chair, and a few
-things on the walls: a whiteboard, a water cooler."""
+things on the walls: a whiteboard, a water cooler. Upstairs, a desk per project of his own, and
+on the wall the chart of one of them."""
 from common import Canvas
 from studio import CANVAS, DARK, LEAF, METAL, PAINT, PINE, ellipse, line, outline_all
 
@@ -128,6 +129,68 @@ def water_cooler(c: Canvas):
     outline_all(c, 16, 32)
 
 
+def jarvis(c: Canvas, x, y, w, h):
+    """heyjarvis: a dark screen and a glowing ring, like an assistant listening."""
+    c.rect('#0c1422', x, y, w, h)
+    ellipse(c, '#2ad4e8', x + 9, y + 5.5, 4.5, 4.5)
+    ellipse(c, '#0c1422', x + 9, y + 5.5, 3.2, 3.2)
+    ellipse(c, '#8af0fa', x + 9, y + 5.5, 1.4, 1.4)
+    c.dot('#8af0fa', x + 6, y + 2)
+
+
+def gameboy(c: Canvas, x, y, w, h):
+    """alexramalho.dev: a little Game Boy, open, the game on its screen."""
+    c.rect('#d8cbb6', x, y, w, h)
+    c.rect('#bbbcc1', x + 5, y + 1, 8, 9)
+    c.rect('#1b1c20', x + 6, y + 2, 6, 4)
+    c.rect('#7cc860', x + 7, y + 3, 4, 2)
+    c.dot('#8a8c94', x + 7, y + 8)
+    c.dot('#c0405a', x + 11, y + 7)
+    c.dot('#c0405a', x + 10, y + 8)
+
+
+def chart(c: Canvas):
+    """2×2 on the wall: a chart that climbs, flattens, and stops at a red cross."""
+    c.rect(METAL[2], 1, 3, 30, 22)
+    c.rect(CANVAS[2], 2, 4, 28, 19)
+    c.vline(METAL[0], 5, 6, 20)                                           # axes
+    c.hline(METAL[0], 5, 27, 20)
+    points = [(6, 19), (9, 18), (12, 16), (15, 13), (18, 10), (21, 9), (23, 9)]
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        line(c, '#48a058', x0, y0, x1, y1)
+    for d in range(-2, 3):                                                # where it stopped
+        c.dot('#d84040', 25 + d, 9 + d)
+        c.dot('#d84040', 25 + d, 9 - d)
+    c.rect('#f8e070', 20, 13, 7, 5)                                       # a sticky note
+    c.hline('#a89040', 21, 25, 15)
+    outline_all(c, 32, 32)
+
+
+def big_window(c: Canvas):
+    """3×2 on the wall: a wide window over the town: sky, a church tower, the red roofs."""
+    frame, frame_shade = '#f4f2ec', '#c8c2b0'
+    c.rect(frame, 1, 2, 46, 26)
+    sky = ('#a8d8f8', '#c4e6fb', '#e2f3fd')
+    for y in range(4, 26):
+        c.hline(sky[0] if y < 10 else sky[1] if y < 17 else sky[2], 3, 44, y)
+    c.rect('#f8f4e8', 9, 8, 6, 2)                                        # a cloud
+    c.rect('#f8f4e8', 11, 7, 3, 1)
+    c.rect('#e8e2d0', 30, 12, 3, 13)                                     # the Mosteiro's tower
+    c.rect('#d4ccb6', 32, 12, 1, 13)
+    c.rect('#e8e2d0', 29, 10, 5, 2)
+    c.dot('#b85038', 31, 9)
+    for i, x in enumerate(range(3, 45, 6)):                              # roofs, near and far
+        top = 19 + (i * 3) % 4
+        c.rect('#d06848', x, top, 6, 26 - top)
+        c.hline('#e88c60', x, x + 5, top)
+        c.vline('#b85038', x + 5, top, 25)
+    c.rect(frame, 23, 2, 2, 26)                                          # the mullions
+    c.rect(frame, 1, 14, 46, 2)
+    c.hline(frame_shade, 1, 46, 27)
+    c.rect(METAL[2], 0, 28, 48, 2)                                       # the sill
+    outline_all(c, 48, 32)
+
+
 # (name, width, height in tiles, draw)
 PIECES = [
     ('desk-armin', 3, 2, desk(armin)),
@@ -137,4 +200,8 @@ PIECES = [
     ('office-chair', 1, 1, chair),
     ('whiteboard', 2, 2, whiteboard),
     ('water-cooler', 1, 2, water_cooler),
+    ('desk-jarvis', 3, 2, desk(jarvis)),
+    ('desk-gameboy', 3, 2, desk(gameboy)),
+    ('chart', 2, 2, chart),
+    ('big-window', 3, 2, big_window),
 ]
