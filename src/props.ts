@@ -6,11 +6,12 @@
  *
  * Each prop is a named piece of the Lisbon sheet. `feet` marks which of its
  * tiles block, one string per row ('#' blocks, '.' is free); usually just the
- * bottom. With `fade`, the prop turns see-through while you stand behind it.
+ * bottom. With `fade`, the prop turns see-through while you stand behind it. A `flat` one is
+ * drawn under everyone, to walk over (an office chair).
  */
 import { lisbon, type LisbonPiece } from './tiles';
 
-interface PropDef { feet: string[]; fade?: boolean }
+interface PropDef { feet: string[]; fade?: boolean; flat?: boolean }
 
 export const PROPS = {
   plane: { feet: ['...', '...', '.#.'], fade: true },
@@ -70,7 +71,7 @@ export const PROPS = {
   'desk-gnosis': { feet: ['###', '###'] },
   'desk-hippo': { feet: ['###', '###'] },
   'desk-volkswagen': { feet: ['###', '###'] },
-  'office-chair': { feet: ['#'] },
+  'office-chair': { feet: ['.'], flat: true }, // you can stand at the desk
   whiteboard: { feet: ['..', '##'] },
   'water-cooler': { feet: ['.', '#'] },
   // Upstairs: a desk per project, and the wall.
@@ -94,5 +95,5 @@ export function propFootprint(name: PropName, x: number, y: number) {
   }
   const blocked: [number, number][] = [];
   def.feet.forEach((row, dy) => [...row].forEach((c, dx) => c === '#' && blocked.push([x + dx, y + dy])));
-  return { blocked, width, height, bottom: y + height - 1, fade: def.fade ?? false };
+  return { blocked, width, height, bottom: y + height - 1, fade: def.fade ?? false, flat: def.flat ?? false };
 }

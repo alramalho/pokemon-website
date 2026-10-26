@@ -33,6 +33,10 @@ export interface ShowcaseOptions {
   area?: Rect | (() => Rect);
   /** False when it's already yours (looking at it from the bag): then A puts it away, B too. */
   collectable?: boolean;
+  /** Just the picture, as through a window: no scroll, no spin, no glow. */
+  plain?: boolean;
+  /** What B says when it's not collectable ('Put away' by default). */
+  closeLabel?: string;
   /** The 3D painting is on screen, on top of the little one: hide the little one now. */
   onReady?: () => void;
   /** A or B tapped on screen. By default it chooses straight away. */
@@ -183,7 +187,10 @@ export function openShowcase(options: ShowcaseOptions): Showcase {
     // The paper, at the size it's shown at: as big as fits, leaving room for the words below.
     const aspect = options.from.width / options.from.height;
     const words = prompt.element.offsetHeight + 16; // room for the name and buttons underneath
-    const paperH = Math.min((area.height - words) * 0.84, (area.width * 0.78) / aspect);
+    const paperH = options.plain
+      ? Math.min((area.height - words) * 0.92, (area.width * 0.9) / aspect)
+      : Math.min((area.height - words) * 0.84, (area.width * 0.78) / aspect);
+    const settled = options.plain ? POP : SETTLED; // a plain picture is ready once it's out
     const paperW = paperH * aspect;
     const scroll = new Scroll(paperW, paperH, image, mini);
     const lift = new THREE.Group(); // where it is and how it's turned
@@ -207,7 +214,7 @@ export function openShowcase(options: ShowcaseOptions): Showcase {
 
     handle.press = (button) => {
       if (ending) return;
-      if (time < SETTLED) {
+      if (time < settled) {
         speed = 4;
         return;
       }
@@ -224,8 +231,8 @@ export function openShowcase(options: ShowcaseOptions): Showcase {
       const p = clamp01(t / POP);
       const move = easeOut(p);
       const grow = easeOutBack(p);
-      const roll = easeInOut(span(t, ROLL)) - easeOut(span(t, UNROLL));
-      const spin = easeOutQuart(span(t, SPIN));
+      const roll = options.plain ? 0 : easeInOut(span(t, ROLL)) - easeOut(span(t, UNROLL));
+      const spin = options.plain ? 0 : easeOutQuart(span(t, SPIN));
       return {
         x: lerp(from.x, centre.x, move),
         y: lerp(from.y, centre.y, move),
@@ -235,8 +242,8 @@ export function openShowcase(options: ShowcaseOptions): Showcase {
         ry: 0.25 * Math.sin(Math.PI * p) + spin * Math.PI * 4,
         rolled: roll,
         overlay: 1 - span(t, [Math.max(0.08, paintedAt), Math.max(0.42, paintedAt + 0.34)]), // pixels into paint
-        rods: easeOutBack(span(t, [0.3, 0.7])),
-        glow: span(t, [0.9, 1.3]) * (1 - span(t, [2.6, 3.3])),
+        rods: options.plain ? 0 : easeOutBack(span(t, [0.3, 0.7])),
+        glow: options.plain ? 0 : span(t, [0.9, 1.3]) * (1 - span(t, [2.6, 3.3])),
       };
     };
 
@@ -271,7 +278,7 @@ export function openShowcase(options: ShowcaseOptions): Showcase {
         ry: lerp(start.ry, 0, p),
         rolled: lerp(start.rolled, 0, p),
         overlay: span(t, [0.5, 0.95]),
-        rods: 1 - easeInOut(span(t, [0, 0.5])),
+        rods: options.plain ? 0 : 1 - easeInOut(span(t, [0, 0.5])),
         glow: 0,
       };
     };
@@ -284,7 +291,7 @@ export function openShowcase(options: ShowcaseOptions): Showcase {
       last = now;
       time += dt * speed;
       now = time;
-      if (time >= SETTLED) speed = 1;
+      if (time >= settled) speed = 1;
 
       if (ending) {
         const t = (time - ending.at) / (ending.choice === 'collect' ? AWAY : BACK);
@@ -303,16 +310,17 @@ export function openShowcase(options: ShowcaseOptions): Showcase {
         pose = reveal(time);
         backdrop.style.opacity = String(clamp01(time / 0.45));
         clipToArea(time > POP);
-        if (time >= SETTLED) {
+        if (time >= settled) {
           idle = Math.min(1, idle + dt / 0.8);
           prompt.show();
         }
         // At rest it floats, turning a little, as if held up to the light.
         const sway = easeInOut(idle);
-        pose.ry += sway * 0.14 * Math.sin((time - SETTLED) * 0.9);
-        pose.rx += sway * 0.04 * Math.sin((time - SETTLED) * 0.7);
-        pose.y += sway * 5 * Math.sin((time - SETTLED) * 1.5);
-        if (time > SPIN[0] && !glow.burstDone) glow.burst(new THREE.Vector3(centre.x, centre.y, 0));
+        const calm = options.plain ? 0.3 : 1; // a view barely moves
+        pose.ry += calm * sway * 0.14 * Math.sin((time - settled) * 0.9);
+        pose.rx += calm * sway * 0.04 * Math.sin((time - settled) * 0.7);
+        pose.y += calm * sway * 5 * Math.sin((time - settled) * 1.5);
+        if (!options.plain && time > SPIN[0] && !glow.burstDone) glow.burst(new THREE.Vector3(centre.x, centre.y, 0));
       }
 
       lift.position.set(pose.x, pose.y, pose.z);
@@ -648,7 +656,7 @@ function createPrompt(options: ShowcaseOptions) {
       ${options.caption ? `<div style="font-size:clamp(12px,1.5vw,15px);opacity:.75">${escape(options.caption)}</div>` : ''}
     </div>
     <div style="display:flex;gap:22px">
-      ${collectable ? button('a', 'Collect') : ''}${button('b', collectable ? 'Leave' : 'Put away')}
+      ${collectable ? button('a', 'Collect') : ''}${button('b', collectable ? 'Leave' : options.closeLabel ?? 'Put away')}
     </div>`;
   const prompt = {
     element,

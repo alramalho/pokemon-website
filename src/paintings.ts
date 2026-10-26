@@ -42,3 +42,16 @@ export const paintingMini = (painting: Painting) => new URL(`assets/paintings/${
 
 /** What you've collected, in the order you found it. Kept for the session. */
 export const bag: Painting[] = [];
+
+/**
+ * Views out of the game's windows, looked at the same way, plainly (no scroll): the window's
+ * panes (`at`, `size` inside its piece) open out into the view. The pictures: art/views.py.
+ */
+export type View = 'largo';
+
+export const VIEWS: Record<View, { title: string; caption: string; at: [number, number]; size: [number, number] }> = {
+  largo: { title: 'Largo D. Dinis', caption: 'The view from WORK 2F', at: [3, 4], size: [42, 22] },
+};
+
+export const viewImage = (view: View) => new URL(`assets/views/${view}.jpg`, location.href).href;
+export const viewMini = (view: View) => new URL(`assets/views/${view}-mini.png`, location.href).href;

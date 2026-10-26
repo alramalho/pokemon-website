@@ -6,7 +6,7 @@ import { play } from './sound';
 import LISBON from './lisbon-sheet.json';
 import { MAPS, type Facing, type GameMap, type MapId, type Npc, type Prop } from './maps';
 import { flags, present } from './story';
-import { bag, PAINTINGS, paintingImage, paintingMini, type Painting } from './paintings';
+import { bag, PAINTINGS, paintingImage, paintingMini, VIEWS, viewImage, viewMini, type Painting, type View } from './paintings';
 import { propFootprint } from './props';
 import { onPage } from './onPage';
 import { preloadPaintings, showPainting, type InGameShowcase } from './showcase/inGame';
@@ -156,13 +156,18 @@ export class WorldScene extends Phaser.Scene {
       const sprite = this.add.image(prop.x * TILE, prop.y * TILE, 'lisbon', frame)
         .setOrigin(0, 0)
         .setFlipX(prop.flip ?? false)
-        .setDepth(foot.bottom + 0.5);
+        .setDepth(foot.flat ? 0.5 : foot.bottom + 0.5); // flat ones lie under everyone
       foot.blocked.forEach(([x, y]) => this.propFeet.add(`${x},${y}`));
       this.props.push({ prop, sprite, fade: foot.fade, area: new Phaser.Geom.Rectangle(prop.x, prop.y, foot.width, foot.height) });
     }
     // Paintings here: get their 3D showcase ready, so looking at one starts at once.
     const paintings = (this.map.props ?? []).flatMap((prop) => (prop.painting ? [prop.painting] : []));
-    if (paintings.length) preloadPaintings(paintings.flatMap((painting) => [paintingMini(painting), paintingImage(painting)]));
+    const views = (this.map.props ?? []).flatMap((prop) => (prop.view ? [prop.view] : []));
+    const pictures = [
+      ...paintings.flatMap((painting) => [paintingMini(painting), paintingImage(painting)]),
+      ...views.flatMap((view) => [viewMini(view), viewImage(view)]),
+    ];
+    if (pictures.length) preloadPaintings(pictures);
     if (this.map.tram) {
       const occupied = (x: number, y: number) =>
         (x === this.tx && y === this.ty) || (this.target?.[0] === x && this.target?.[1] === y)
@@ -349,6 +354,10 @@ export class WorldScene extends Phaser.Scene {
     const lines = this.map.talk.find((t) => t.x === x && t.y === y)?.lines
       ?? (prop && (prop.lines ?? this.map.look[prop.sprite]))
       ?? this.map.look[this.map.rows[y]?.[x] ?? ''];
+    if (prop?.view) {
+      this.lookOutOf(this.props.find((p) => p.prop === prop)!, prop.view);
+      return;
+    }
     if (prop?.painting) {
       const entry = this.props.find((p) => p.prop === prop)!;
       if (bag.includes(prop.painting)) this.dialogue.open(PAINTINGS[prop.painting].gone);
@@ -497,6 +506,16 @@ export class WorldScene extends Phaser.Scene {
     bubble.setPosition(sprite.x, sprite.y - sprite.height - 2).setDepth(999).setScale(0);
     this.tweens.add({ targets: bubble, scale: 1, duration: 120, ease: 'Back.easeOut' });
     this.time.delayedCall(1100, () => bubble.destroy());
+  }
+
+  /** Look out of a window: its panes open out into the view (src/showcase/, plainly); B closes it. */
+  private lookOutOf(entry: (typeof this.props)[number], view: View) {
+    const def = VIEWS[view];
+    const panes = onPage(this, entry.sprite.x + def.at[0], entry.sprite.y + def.at[1], def.size[0], def.size[1]);
+    this.showcase = showPainting({
+      image: viewImage(view), mini: viewMini(view), title: def.title, caption: def.caption,
+      from: panes, home: panes, collectable: false, plain: true, closeLabel: 'Close',
+    }, { onClose: () => { this.showcase = undefined; } });
   }
 
   /** ZÉ offers you his seat at the card table. */

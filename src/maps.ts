@@ -19,7 +19,7 @@
  *
  * Coordinates are in tiles, counted from the top-left corner (0, 0).
  */
-import type { Painting } from './paintings';
+import type { Painting, View } from './paintings';
 import type { PropName } from './props';
 import type { Flag } from './story';
 import type { TilesetName } from './tiles';
@@ -35,8 +35,11 @@ export interface Npc extends When { x: number; y: number; facing: Facing; sprite
 /**
  * A prop, placed by its top-left tile. `lines` overrides the map's `look` text for it; `flip` mirrors it.
  * `painting`: one of Alex's paintings (paintings.ts) is part of this prop, to lift out and look at in 3D.
+ * `view`: a window, to look out of (the same way, plainly).
  */
-export interface Prop extends When { x: number; y: number; sprite: PropName; lines?: string[]; flip?: boolean; painting?: Painting }
+export interface Prop extends When {
+  x: number; y: number; sprite: PropName; lines?: string[]; flip?: boolean; painting?: Painting; view?: View;
+}
 /** Once `flag` is set, these rows of tiles are written over the map from (x, y). */
 export interface Change { flag: Flag; x: number; y: number; rows: string[] }
 
@@ -588,7 +591,7 @@ export const MAPS: Record<MapId, GameMap> = {
     talk: [],
     npcs: [],
     props: [
-      { x: 6, y: 0, sprite: 'big-window' },
+      { x: 6, y: 0, sprite: 'big-window', view: 'largo' },
       { x: 9, y: 0, sprite: 'chart' },
       { x: 0, y: 2, sprite: 'monstera' },
       {
@@ -615,7 +618,6 @@ export const MAPS: Record<MapId, GameMap> = {
     look: {
       W: ['Rooftops, all the way to the river.'],
       k: ["It's a clock. It's later than you think."],
-      'big-window': ['The view over LARGO D. DINIS: the Mosteiro, the red roofs, the plane trees in the garden.'],
       chart: ['A chart. It climbs, flattens out, and stops at a red cross.', 'A sticky note on it says: TOO EARLY.'],
       monstera: ['A monstera. It has seen a few launches.'],
       boxes: ['Boxes of old prototypes, stickers and T-shirts nobody ordered.'],
