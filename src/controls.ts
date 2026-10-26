@@ -12,12 +12,10 @@ export const EMBEDDED = window.parent !== window;
 export const TURBO = 4;
 
 const KEYS: Record<string, Button> = {
-  ArrowUp: 'up', KeyW: 'up',
-  ArrowDown: 'down', KeyS: 'down',
-  ArrowLeft: 'left', KeyA: 'left',
-  ArrowRight: 'right', KeyD: 'right',
-  KeyZ: 'a', Enter: 'start', // Enter is START, as on Emerald emulators
-  KeyX: 'b', Escape: 'b', Backspace: 'b',
+  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+  KeyA: 'a', KeyZ: 'a', // the A key is A (Z too, as on emulators)
+  KeyB: 'b', KeyX: 'b', Escape: 'b', Backspace: 'b',
+  Enter: 'start', // as on Emerald emulators
   Space: 'fast', // hold to speed the game up, like an emulator's turbo
 };
 

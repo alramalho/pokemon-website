@@ -9,9 +9,9 @@ npm run dev      # play at the printed localhost URL
 npm run build    # static files in dist/, ready to host anywhere
 ```
 
-Controls: arrow keys / WASD to walk, Z to talk, X / Esc to close, Enter for START (the menu, with
-the BAG), hold Space for 4× speed.
-At the sueca table: left/right to choose a card (or point with the mouse), Z to play it, X to get up.
+Controls: arrow keys to walk, A (or Z) to talk, B (or X / Esc) to close and, held, to run, Enter
+for START (the menu, with the BAG), hold Space for 4× speed.
+At the sueca table: left/right to choose a card (or point with the mouse), A to play it, B to get up.
 
 ## How it fits together
 

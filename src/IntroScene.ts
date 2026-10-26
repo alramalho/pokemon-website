@@ -56,7 +56,7 @@ export class IntroScene extends Phaser.Scene {
       'UP, UP, DOWN, DOWN, LEFT, RIGHT, LEFT, RIGHT, B, A.',
       EMBEDDED
         ? 'Walk with the + pad. A talks and reads, hold B to run, and START opens your BAG.'
-        : 'Walk with the arrow keys. Z talks and reads, hold X to run, and Enter opens your BAG.',
+        : 'Walk with the arrow keys. A talks and reads, hold B to run, and Enter opens your BAG.',
       'Off you go!',
     ], () => this.begin()));
   }
