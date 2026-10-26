@@ -449,7 +449,7 @@ export class WorldScene extends Phaser.Scene {
           vanish(raccoon, STEP_MS * 2.5);
         }
         this.time.delayedCall(STEP_MS * 4, () => this.goTo({
-          mapId: 'garden', x: 1, y: 9, facing: 'right',
+          mapId: 'garden', x: 1, y: 13, facing: 'right',
           say: [
             "GRANDMA: Here it is: the convent's garden. Hardly anyone has seen it in years.",
             'GRANDMA: The nuns planted that jacaranda. In June the whole garden turns purple.',
