@@ -1,4 +1,4 @@
-# Alex's House (Phaser)
+# alexramalho: the game (Phaser)
 
 A small Emerald-style overworld: bedroom → living room → outside, with a lake
 ringed by trees. Phaser + TypeScript, built with Vite.
@@ -28,6 +28,8 @@ At the sueca table: left/right to choose a card (or point with the mouse), Z to 
 | `src/SuecaScene.ts` | The card table under the plane trees. Talk to ZÉ (the old man in the cap) and he lets you take his seat: the world scene sleeps and this one runs until you get up. Also draws the cards, pixel by pixel. |
 | `src/paintings.ts` | Alex's paintings: where each sits in its easel or frame, its words, and the `bag` you collect them into. |
 | `src/showcase/` | Looking at a painting: it lifts out of the game into 3D (three.js), becomes a scroll, spins and unrolls; A collects it, B leaves it. `index.ts` stands alone, because inside the Game Boy on the website the Game Boy page loads it (from `showcase.js` in the build) to show it over the whole page, above the buttons; `inGame.ts` is the game's side of that. |
+| `src/IntroScene.ts` | Before the game: Alex, in FireRed's mint intro room, says what the site is and how it works (and that the Konami code escapes to the plain portfolio). His sprite is `public/assets/alex-intro.png`, remodelled from Emerald's Brendan by `art/alex_trainer.py` and touched up by hand. |
+| `src/story.ts` | How far the story has got (`garden-open`, once the grandma has been given her painting). Map entries can depend on it. |
 | `src/StartMenu.ts`, `src/BagScene.ts` | START's menu, and the BAG, laid out like Emerald's: Alex's bag, the PAINTINGS pocket, the list. VIEW shows a painting in 3D again. |
 | `src/controls.ts` | Keyboard → GBA-style buttons (`up`, `a`, `b`, …). Touch buttons can call the same `press`/`release`. |
 | `src/main.ts` | Creates the 240×160 game and scales it up by whole numbers to keep pixels crisp. |
@@ -69,6 +71,8 @@ townhouses, the Mosteiro, the memorial, trees, the tram and so on.
   (`public/assets/paintings/`), both cropped to the same shape so one can turn into the other.
   The little versions in the room are drawn in `art/draw/studio.py` (the raccoon averaged down
   from the painting, the lantern by hand); run it, then `art/pack.py`, then `art/paintings.py`.
+- **`python3 art/favicon.py`** draws the site's icon, a pixel Poké Ball, for the game and the
+  Game Boy page next door.
 - **`art/cars/`** holds the cars, cut from generated pixel art with
   `art/cut_sprite.py`; `art/draw/street.py` repaints them in more colours.
 

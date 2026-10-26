@@ -11,6 +11,7 @@
  *   page → game  { kind: 'showcase-ready' }                    it's on screen: hide the little one
  *   game → page  { kind: 'showcase-press', button }            A or B was pressed
  *   page → game  { kind: 'showcase-closed', choice }           it's over
+ *   game → page  { kind: 'showcase-preload', module, images }  get ready: someone may look soon
  *
  * Rects in `options` are in the iframe's own CSS pixels; the page moves them onto itself. A page
  * that doesn't answer within a moment (an older Game Boy) gets the showcase drawn in the game.
@@ -28,6 +29,15 @@ export interface InGameShowcase { press(button: 'a' | 'b'): void }
 const MODULE_URL = import.meta.env.DEV
   ? new URL('/src/showcase/index.ts', location.href).href
   : new URL('showcase.js', location.href).href;
+
+/**
+ * Paintings are near: load the showcase's code and their pictures now, so looking at one starts
+ * at once. Inside the Game Boy, the page does it (it's the one that will show them).
+ */
+export function preloadPaintings(images: string[]) {
+  if (EMBEDDED) window.parent.postMessage({ kind: 'showcase-preload', module: MODULE_URL, images }, '*');
+  else import('./index').then(({ preloadShowcase }) => preloadShowcase(images)).catch(() => {});
+}
 
 export function showPainting(shown: Shown, callbacks: Callbacks): InGameShowcase {
   return EMBEDDED ? onThePage(shown, callbacks) : inTheGame(shown, callbacks);

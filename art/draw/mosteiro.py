@@ -7,7 +7,9 @@ gate in the wall of the convent's garden; the statue of the Rainha Santa Isabel 
 front, and the cloister courtyard lies among the roofs behind."""
 import math
 
-from common import AZULEJO, TILE, WOOD, Canvas, emerald_tile, outline_edges, pointed_arch, roof_courses, window
+from PIL import Image
+
+from common import AZULEJO, GAME, TILE, WOOD, Canvas, emerald_tile, outline_edges, pointed_arch, roof_courses, window
 
 
 def convent_upper(c: Canvas):
@@ -268,22 +270,35 @@ def convent_wall(c: Canvas):
     top(pieces[5], 0, 8)
 
 
-def east_gate(c: Canvas):
-    """The closed gate at the end of the lane (1×2), in the convent wall where it runs away
-    from us (along the tile's left edge, like the wall): the tops of its two stone posts, the
-    iron gate between them seen edge-on, with its spikes and lock, and the convent's lawn
-    beyond."""
+def east_gate(c: Canvas, open: bool = False):
+    """The gate at the end of the lane (1×2), in the convent wall where it runs away from us
+    (along the tile's left edge, like the wall): the tops of its two stone posts, the iron gate
+    between them seen edge-on, with its spikes and lock, and the convent's lawn beyond. Open, the
+    gate has swung in against the garden side and the calçada runs on through."""
     lawn = emerald_tile(1, 0).crop((8, 0, 16, 16))
     c.paste(lawn, 8, 0)
     c.paste(lawn, 8, 16)
-    for y in range(7, 25):  # the gate: a band of iron bars and rails
-        c.dot('iron0', 0, y)
-        c.dot('iron0', 5, y)
-        for x in range(1, 5):
-            c.dot('iron0' if y % 3 == 0 else 'iron2' if x < 3 else 'iron1', x, y)
-        if y % 3 == 1:
-            c.dot('iron0', 6, y)  # spikes along the top
-    c.rect('gold', 2, 15, 2, 2)  # the lock
+    if open:
+        cobbles = Image.open(GAME / 'art' / 'pieces' / 'calcada.png').convert('RGBA')
+        c.paste(cobbles.crop((0, 0, 16, 16)), 0, 8)                           # the way through
+        c.paste(cobbles.crop((0, 0, 16, 8)), 0, 16)
+        for x in range(7, 16):  # the gate, swung in: its face, bars and rails, hung on the post
+            for y in range(8, 15):
+                if y in (8, 14) or x % 2:
+                    c.dot('iron0', x, y)  # the lawn shows between the bars
+            if x % 2:
+                c.dot('iron1', x, 7)  # its spikes
+        c.hline('iron2', 7, 15, 9)
+        c.rect('gold', 13, 11, 2, 2)  # the lock, open
+    else:
+        for y in range(7, 25):  # the gate: a band of iron bars and rails
+            c.dot('iron0', 0, y)
+            c.dot('iron0', 5, y)
+            for x in range(1, 5):
+                c.dot('iron0' if y % 3 == 0 else 'iron2' if x < 3 else 'iron1', x, y)
+            if y % 3 == 1:
+                c.dot('iron0', 6, y)  # spikes along the top
+        c.rect('gold', 2, 15, 2, 2)  # the lock
     for top in (0, 21):  # the posts: a capped top, then the face that looks our way
         c.outline('line', 0, top, 8, 4)
         c.rect('lime0', 1, top + 1, 6, 2)
@@ -467,6 +482,7 @@ PIECES = [
     ('colonnade-side', 1, 5, colonnade_side),
     ('convent-wall', 10, 1, convent_wall),
     ('east-gate', 1, 2, east_gate),
+    ('east-gate-open', 1, 2, lambda c: east_gate(c, open=True)),
     ('statue', 2, 4, statue),
     ('bust', 1, 2, bust),
 ]

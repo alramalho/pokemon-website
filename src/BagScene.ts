@@ -3,7 +3,7 @@ import { takePresses, type Button } from './controls';
 import { TEXT_STYLE } from './Dialogue';
 import { onPage } from './onPage';
 import { bag, PAINTINGS, paintingImage, paintingMini, type Painting } from './paintings';
-import { showPainting, type InGameShowcase } from './showcase/inGame';
+import { preloadPaintings, showPainting, type InGameShowcase } from './showcase/inGame';
 import { play } from './sound';
 
 const ROW = 16;
@@ -42,6 +42,7 @@ export class BagScene extends Phaser.Scene {
     this.choices = undefined;
     this.showcase = undefined;
     this.items = [...bag, 'close'];
+    if (bag.length) preloadPaintings(bag.flatMap((painting) => [paintingMini(painting), paintingImage(painting)]));
     this.cursor = 0;
 
     const g = this.add.graphics();

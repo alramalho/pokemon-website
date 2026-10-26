@@ -264,7 +264,39 @@ def flower_bed(c: Canvas):
 
 
 # (name, width, height in tiles, draw)
+# The convent garden's cat: a ginger tabby curled up asleep, its head on its paws on the left,
+# its tail wrapped round the front.
+CAT = [
+    '................',
+    '................',
+    '................',
+    '................',
+    '..#...#.........',
+    '.#l#.#o#........',
+    '.#llloo######...',
+    '#llllooooOooo##.',
+    '#leelleeooOoooo#',
+    '#lllwwloooOOooo#',
+    '.#llwpwloooooOo#',
+    '..#wwwllooooooo#',
+    '.#ooo###ooooOo#.',
+    '#ooooooolll###..',
+    '.##########.....',
+    '................',
+]
+CAT_INK = {'#': '#5a3418', 'l': '#f0aa60', 'o': '#d8843c', 'O': '#a85a24', 'e': '#5a3418', 'w': '#fbe8d0', 'p': '#e88878'}
+
+
+def cat(c: Canvas):
+    """1×1: the convent garden's cat, asleep on the warm path."""
+    for y, row in enumerate(CAT):
+        for x, ch in enumerate(row):
+            if ch != '.':
+                c.dot(CAT_INK[ch], x, y)
+
+
 PIECES = [
+    ('cat', 1, 1, cat),
     ('bush', 2, 2, bush),
     ('shrub', 1, 1, shrub),
     ('cedar', 2, 3, cedar),

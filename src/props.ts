@@ -44,6 +44,7 @@ export const PROPS = {
   bush: { feet: ['..', '##'] },
   shrub: { feet: ['#'] },
   cedar: { feet: ['..', '..', '##'], fade: true },
+  cat: { feet: ['#'] }, // asleep on the path in the convent's garden
   // The arts studio. Things on the wall stand in its bottom row, so they can be looked at from the floor.
   corkboard: { feet: ['..', '##'] },
   'studio-shelf': { feet: ['..', '##'] },

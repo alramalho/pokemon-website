@@ -52,7 +52,7 @@ def main():
         image = framed(name)
         height = min(HD_HEIGHT, image.height)
         width = round(image.width * height / image.height)
-        image.resize((width, height), Image.LANCZOS).save(OUT / f'{name}.jpg', quality=88)
+        image.resize((width, height), Image.LANCZOS).save(OUT / f'{name}.jpg', quality=80, optimize=True, progressive=True)
         studio.MINIS[name]().save(OUT / f'{name}-mini.png')
         print(f'wrote {OUT.relative_to(GAME)}/{name}.jpg ({width}×{height}) and {name}-mini.png')
 

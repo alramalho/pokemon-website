@@ -63,6 +63,31 @@ const easeOutQuart = (t: number) => 1 - (1 - t) ** 4;
 const easeOutBack = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+const images = new Map<string, Promise<HTMLImageElement>>();
+
+/** An image, fetched once and decoded ahead of time (so it's ready to draw at once). */
+function loadImage(url: string) {
+  let image = images.get(url);
+  if (!image) {
+    const element = new Image();
+    element.crossOrigin = 'anonymous'; // drawn by WebGL, from the game's site
+    element.src = url;
+    image = element.decode().then(() => element);
+    image.catch(() => images.delete(url)); // try again next time
+    images.set(url, image);
+  }
+  return image;
+}
+
+/**
+ * Fetch these paintings' pictures now, before anyone looks at them, so the showcase starts the
+ * moment they do. The game calls it on arriving where paintings are (by way of the Game Boy page,
+ * inside the Game Boy).
+ */
+export function preloadShowcase(urls: string[]) {
+  for (const url of urls) loadImage(url).catch(() => {});
+}
+
 export function openShowcase(options: ShowcaseOptions): Showcase {
   // The 3D covers the whole page, so the painting can fly out of the game from wherever it is.
   // It settles in `area`, where the dimming and the words are too, and while it rests it's cut
@@ -129,23 +154,32 @@ export function openShowcase(options: ShowcaseOptions): Showcase {
   key.position.set(-0.6, 0.9, 1.2);
   scene.add(key);
 
-  const loader = new THREE.TextureLoader();
-  loader.setCrossOrigin('anonymous');
-  const load = (url: string) => new Promise<THREE.Texture>((resolve, reject) => loader.load(url, resolve, undefined, reject));
-
   const handle = { press: (_button: 'a' | 'b') => {} };
   let closed = false;
 
-  Promise.all([load(options.image), load(options.mini)]).then(([image, mini]) => {
+  // It starts as soon as the little pixel version is here (tiny, and usually preloaded); the
+  // painting itself fades in over it when it arrives, if it isn't here already.
+  const image = new THREE.Texture();
+  image.colorSpace = THREE.SRGBColorSpace;
+  image.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  let paintedAt = Infinity; // when the painting arrived, in the showcase's time
+  let now = 0;
+  loadImage(options.mini).then((miniImage) => {
     if (closed) return;
-    image.colorSpace = mini.colorSpace = THREE.SRGBColorSpace;
-    image.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const mini = new THREE.Texture(miniImage);
+    mini.colorSpace = THREE.SRGBColorSpace;
     mini.magFilter = mini.minFilter = THREE.NearestFilter;
     mini.generateMipmaps = false;
-    run(image, mini);
+    mini.needsUpdate = true;
+    run(mini);
   }).catch(() => finish('leave'));
+  loadImage(options.image).then((paintingImage) => {
+    image.image = paintingImage;
+    image.needsUpdate = true;
+    paintedAt = now;
+  }).catch(() => {});
 
-  function run(image: THREE.Texture, mini: THREE.Texture) {
+  function run(mini: THREE.Texture) {
     // The paper, at the size it's shown at: as big as fits, leaving room for the words below.
     const aspect = options.from.width / options.from.height;
     const words = prompt.element.offsetHeight + 16; // room for the name and buttons underneath
@@ -200,7 +234,7 @@ export function openShowcase(options: ShowcaseOptions): Showcase {
         rx: -0.35 * Math.sin(Math.PI * p) + 0.18 * roll,
         ry: 0.25 * Math.sin(Math.PI * p) + spin * Math.PI * 4,
         rolled: roll,
-        overlay: 1 - span(t, [0.08, 0.42]), // pixels into paint
+        overlay: 1 - span(t, [Math.max(0.08, paintedAt), Math.max(0.42, paintedAt + 0.34)]), // pixels into paint
         rods: easeOutBack(span(t, [0.3, 0.7])),
         glow: span(t, [0.9, 1.3]) * (1 - span(t, [2.6, 3.3])),
       };
@@ -249,6 +283,7 @@ export function openShowcase(options: ShowcaseOptions): Showcase {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       time += dt * speed;
+      now = time;
       if (time >= SETTLED) speed = 1;
 
       if (ending) {

@@ -24,16 +24,16 @@ export interface PaintingDef {
 
 export const PAINTINGS: Record<Painting, PaintingDef> = {
   raccoon: {
-    name: 'RACCOON', title: 'Raccoon', caption: 'Watercolour by Alex',
+    name: 'RACCOON', title: 'Raccoon', caption: 'Watercolour by Alex · 31 October 2024', // dated by its photo
     piece: 'easel', empty: 'easel-empty', at: [6, 2], size: [20, 28],
     gone: ['A blank canvas on the easel, waiting for the next idea.'],
-    about: 'A watercolour of a raccoon. That mask...',
+    about: 'Watercolour, 31 Oct 2024. That mask...',
   },
   lantern: {
-    name: 'LANTERN', title: 'Lantern', caption: 'Watercolour by Alex',
+    name: 'LANTERN', title: 'Lantern', caption: 'Watercolour by Alex · 25 October 2024',
     piece: 'lantern-frame', empty: 'lantern-frame-empty', at: [8, 3], size: [16, 24],
     gone: ['An empty frame. There is a pale patch where the painting was.'],
-    about: 'A paper lantern, glowing in a tree.',
+    about: 'Watercolour, 25 Oct 2024. A lantern in a tree.',
   },
 };
 

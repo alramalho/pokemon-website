@@ -83,6 +83,7 @@ const TILESETS: Record<TilesetName, Record<string, TileDef>> = {
     N: building('colonnade-side'), // the colonnade coming round the corner, beside the wing's end
     w: { kind: 'fence', at: lisbon('convent-wall').at, solid: true }, // the convent's white garden wall
     E: building('east-gate'), // the closed gate into the convent's garden, at the end of the lane
+    G: { kind: 'stamp', ...lisbon('east-gate-open'), solid: false }, // …and open (a warp takes you through)
     g: { kind: 'tile', at: [lisbon('grass').at[0] + 1, lisbon('grass').at[1] + 1], solid: true }, // the convent's lawn
     p: { kind: 'stretch', at: lisbon('flower-bed').at, solid: true }, // flower bed with a brick kerb
     // Buildings with doors (the doors are warps or signs in maps.ts)

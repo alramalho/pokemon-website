@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { EMBEDDED } from './controls';
 import { BagScene } from './BagScene';
+import { IntroScene } from './IntroScene';
 import { SuecaScene } from './SuecaScene';
 import { WorldScene } from './WorldScene';
 
@@ -31,7 +32,7 @@ const game = new Phaser.Game({
   pixelArt: true,
   backgroundColor: '#101018',
   scale: { mode: Phaser.Scale.NONE, autoCenter: Phaser.Scale.CENTER_BOTH, zoom: zoomToFit() },
-  scene: [WorldScene, SuecaScene, BagScene],
+  scene: [IntroScene, WorldScene, SuecaScene, BagScene], // the first one starts
 });
 
 window.addEventListener('resize', () => game.scale.setZoom(zoomToFit()));

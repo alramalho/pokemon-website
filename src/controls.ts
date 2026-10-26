@@ -25,9 +25,28 @@ const held = new Set<Button>();
 let presses = new Set<Button>();
 
 export function press(button: Button) {
-  if (!held.has(button)) showOnGameBoy(button, true);
+  if (!held.has(button)) {
+    showOnGameBoy(button, true);
+    if (button !== 'fast') heardKonami(button);
+  }
   held.add(button);
   presses.add(button);
+}
+
+/**
+ * The Konami code, however it's pressed (keys, the Game Boy's buttons, taps): the way out of
+ * the game, to the plain portfolio. Inside the Game Boy the page shows it; played on its own,
+ * the game goes to the page.
+ */
+const KONAMI: Button[] = ['up', 'up', 'down', 'down', 'left', 'right', 'left', 'right', 'b', 'a'];
+const lastPresses: Button[] = [];
+function heardKonami(button: Button) {
+  lastPresses.push(button);
+  if (lastPresses.length > KONAMI.length) lastPresses.shift();
+  if (lastPresses.length < KONAMI.length || lastPresses.some((pressed, i) => pressed !== KONAMI[i])) return;
+  lastPresses.length = 0;
+  if (EMBEDDED) window.parent.postMessage({ kind: 'konami' }, '*');
+  else location.href = 'https://alexramalho.dev/#portfolio';
 }
 
 export function release(button: Button) {

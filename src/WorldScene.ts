@@ -1,14 +1,15 @@
 import Phaser from 'phaser';
 import { ANIMALS, NPC_SHEET, PLAYER_RUN_SHEET, PLAYER_SHEET, sliceAnimals, sliceNpcs, slicePlayer } from './characters';
-import { EMBEDDED, isHeld, takePresses, TURBO, type Button } from './controls';
+import { isHeld, takePresses, TURBO, type Button } from './controls';
 import { Dialogue, TEXT_STYLE } from './Dialogue';
 import { play } from './sound';
 import LISBON from './lisbon-sheet.json';
 import { MAPS, type Facing, type GameMap, type MapId, type Npc, type Prop } from './maps';
+import { flags, present } from './story';
 import { bag, PAINTINGS, paintingImage, paintingMini, type Painting } from './paintings';
 import { propFootprint } from './props';
 import { onPage } from './onPage';
-import { showPainting, type InGameShowcase } from './showcase/inGame';
+import { preloadPaintings, showPainting, type InGameShowcase } from './showcase/inGame';
 import { StartMenu } from './StartMenu';
 import { RULES } from './sueca';
 import { buildTiles, SHEET_FILES, TILE, type SheetLayout, type SheetName } from './tiles';
@@ -24,10 +25,35 @@ const DELTA: Record<Facing, [number, number]> = {
 };
 const OPPOSITE: Record<Facing, Facing> = { up: 'down', down: 'up', left: 'right', right: 'left' };
 
-interface Spawn { mapId: MapId; x: number; y: number; facing: Facing }
+type NpcSprite = { npc: Npc; sprite: Phaser.GameObjects.Sprite };
+
+/**
+ * A map as the story stands: tiles changed by what has happened, and only the warps, words,
+ * people and props that are there now. People are copies, so they can walk about.
+ */
+function asTheStoryStands(map: GameMap): GameMap {
+  const rows = [...map.rows];
+  for (const change of map.changes ?? []) {
+    if (!flags.has(change.flag)) continue;
+    change.rows.forEach((row, i) => {
+      const y = change.y + i;
+      rows[y] = rows[y].slice(0, change.x) + row + rows[y].slice(change.x + row.length);
+    });
+  }
+  return {
+    ...map, rows,
+    warps: map.warps.filter(present),
+    talk: map.talk.filter(present),
+    npcs: map.npcs.filter(present).map((npc) => ({ ...npc })),
+    props: map.props?.filter(present),
+  };
+}
+
+/** Where to arrive, and (`say`) anything said as you do. */
+interface Spawn { mapId: MapId; x: number; y: number; facing: Facing; say?: string[] }
 const START: Spawn = { mapId: 'bedroom', x: 5, y: 4, facing: 'down' };
 // While developing, ?start=studio,7,8,up starts somewhere else (handy for screenshots).
-const DEV_START: Spawn | undefined = (() => {
+export const DEV_START: Spawn | undefined = (() => {
   const start = import.meta.env.DEV && new URLSearchParams(location.search).get('start');
   if (!start) return undefined;
   const [mapId, x, y, facing = 'down'] = start.split(',');
@@ -45,7 +71,7 @@ export class WorldScene extends Phaser.Scene {
   private map!: GameMap;
   private solid: boolean[][] = [];
   private player!: Phaser.GameObjects.Sprite;
-  private npcs: { npc: Npc; sprite: Phaser.GameObjects.Sprite }[] = [];
+  private npcs: NpcSprite[] = [];
   private props: { prop: Prop; sprite: Phaser.GameObjects.Image; area: Phaser.Geom.Rectangle; fade: boolean }[] = [];
   private propFeet = new Set<string>(); // "x,y" of every tile a prop blocks
   private tram?: Tram;
@@ -60,6 +86,7 @@ export class WorldScene extends Phaser.Scene {
   private moving = false; // mid-step: ignore input until the step ends
   private walking = false; // holding a direction since the last step
   private leaving = false; // fading out to another map
+  private scripted = false; // something is happening that you just watch
   private nextFoot = 1;
   private turnUntil = 0;
   private clock = 0; // ms of game time; runs TURBO times faster while Space is held
@@ -79,12 +106,11 @@ export class WorldScene extends Phaser.Scene {
   }
 
   create(data: Partial<Spawn>) {
-    const firstVisit = !data.mapId && !DEV_START;
     const spawn = { ...START, ...DEV_START, ...data };
-    this.map = MAPS[spawn.mapId];
+    this.map = asTheStoryStands(MAPS[spawn.mapId]);
 
     // A restarted scene keeps its fields, so reset the per-map state.
-    this.moving = this.walking = this.leaving = false;
+    this.moving = this.walking = this.leaving = this.scripted = false;
     this.target = undefined;
     this.npcs = [];
     this.props = [];
@@ -134,6 +160,9 @@ export class WorldScene extends Phaser.Scene {
       foot.blocked.forEach(([x, y]) => this.propFeet.add(`${x},${y}`));
       this.props.push({ prop, sprite, fade: foot.fade, area: new Phaser.Geom.Rectangle(prop.x, prop.y, foot.width, foot.height) });
     }
+    // Paintings here: get their 3D showcase ready, so looking at one starts at once.
+    const paintings = (this.map.props ?? []).flatMap((prop) => (prop.painting ? [prop.painting] : []));
+    if (paintings.length) preloadPaintings(paintings.flatMap((painting) => [paintingMini(painting), paintingImage(painting)]));
     if (this.map.tram) {
       const occupied = (x: number, y: number) =>
         (x === this.tx && y === this.ty) || (this.target?.[0] === x && this.target?.[1] === y)
@@ -180,11 +209,7 @@ export class WorldScene extends Phaser.Scene {
       .setVisible(false);
     this.showMapName(this.map.name);
 
-    if (firstVisit) {
-      this.dialogue.open(EMBEDDED
-        ? ['Welcome! Walk with the + pad.', 'Press A to look at things and talk.', 'Hold B to run, and press START for your BAG.']
-        : ['Welcome! Walk with the arrow keys.', 'Press Z to look at things and talk.', 'Hold X to run, and Space to speed everything up.', 'Enter is START: your BAG is in there.']);
-    }
+    if (spawn.say) this.dialogue.open(spawn.say);
   }
 
   update(_time: number, realDelta: number) {
@@ -216,7 +241,7 @@ export class WorldScene extends Phaser.Scene {
       this.dialogue.input(pressed);
       return;
     }
-    if (this.moving) return;
+    if (this.moving || this.scripted) return;
     if (pressed.has('start')) {
       this.walking = false;
       this.startMenu.open((choice) => choice === 'BAG' && this.openBag());
@@ -315,6 +340,7 @@ export class WorldScene extends Phaser.Scene {
     if (person) {
       this.pose(person.sprite, OPPOSITE[this.facing], 0);
       if (person.npc.game === 'sueca') this.offerSueca(person.npc.lines);
+      else if (person.npc.quest === 'raccoon') this.grandma(person);
       else this.dialogue.open(person.npc.lines);
       return;
     }
@@ -359,6 +385,118 @@ export class WorldScene extends Phaser.Scene {
         this.dialogue.open([`You got the ${def.name} watercolour!`, `You put it in your BAG.`]);
       },
     });
+  }
+
+  /**
+   * The grandma by the convent gate has always wanted a painting of her raccoon, GUAXINIM. Bring
+   * her the one from the arts studio and she jumps for joy, opens the gate (she has the key) and
+   * takes you into the convent's garden.
+   */
+  private grandma(person: NpcSprite) {
+    if (!bag.includes('raccoon')) {
+      this.dialogue.open(person.npc.lines);
+      return;
+    }
+    this.dialogue.ask([
+      'GRANDMA: Bom dia! Oh... what have you got there?',
+      'GRANDMA: Is that... is that GUAXINIM?',
+      'Give GRANDMA the RACCOON watercolour?',
+    ], ['YES', 'NO'], (choice) => {
+      if (choice !== 0) {
+        this.dialogue.open(['GRANDMA: Ah... well. If you change your mind, I am right here.']);
+        return;
+      }
+      bag.splice(bag.indexOf('raccoon'), 1);
+      play('item');
+      this.dialogue.open(['You gave GRANDMA the RACCOON watercolour.'], () => this.grandmaIsDelighted(person));
+    });
+  }
+
+  private grandmaIsDelighted(grandma: NpcSprite) {
+    this.scripted = true;
+    const raccoon = this.npcs.find(({ npc }) => npc.sprite === 'raccoon');
+    this.exclaim(grandma.sprite);
+    this.jump(grandma.sprite, 2, () => this.dialogue.open([
+      'GRANDMA: Ai, que lindo! The mask, the whiskers... it is GUAXINIM exactly!',
+      "GRANDMA: A promise is a promise. I have kept the key to the convent's garden for forty years...",
+      'GRANDMA: Come with me. I will show you.',
+    ], () => this.grandmaOpensTheGate(grandma, raccoon)));
+    if (raccoon) this.time.delayedCall(260, () => this.jump(raccoon.sprite, 1));
+  }
+
+  /**
+   * Down the lane to the gate, GUAXINIM trotting along behind her (he steps aside first, being
+   * in her way); the gate opens, she goes in, he follows, and so do you.
+   */
+  private grandmaOpensTheGate(grandma: NpcSprite, raccoon?: NpcSprite) {
+    const gate = { x: 46, y: 21 };
+    const walk = gate.x - 1 - grandma.npc.x;
+    if (raccoon) {
+      this.walkNpc(raccoon, 'down', 1);
+      this.time.delayedCall(STEP_MS * 3, () => this.walkNpc(raccoon, 'right', gate.x - 2 - raccoon.npc.x));
+    }
+    this.time.delayedCall(STEP_MS, () => this.walkNpc(grandma, 'right', walk, () => this.time.delayedCall(STEP_MS, () => {
+      play('door');
+      flags.add('garden-open');
+      this.add.image(gate.x * TILE, gate.y * TILE, 'lisbon', 'east-gate-open').setOrigin(0).setDepth(0.5);
+      this.dialogue.open(['GRANDMA: There! Come, follow me.'], () => {
+        const vanish = (who: NpcSprite, delay: number) =>
+          this.tweens.add({ targets: who.sprite, alpha: 0, delay, duration: STEP_MS });
+        this.walkNpc(grandma, 'right', 1);
+        vanish(grandma, STEP_MS / 2);
+        if (raccoon) {
+          this.time.delayedCall(STEP_MS, () => this.walkNpc(raccoon, 'right', 2));
+          vanish(raccoon, STEP_MS * 2.5);
+        }
+        this.time.delayedCall(STEP_MS * 4, () => this.goTo({
+          mapId: 'garden', x: 1, y: 9, facing: 'right',
+          say: [
+            "GRANDMA: Here it is: the convent's garden. Hardly anyone has seen it in years.",
+            'GRANDMA: The nuns planted that jacaranda. In June the whole garden turns purple.',
+            'GRANDMA: Come whenever you like. The gate is open for you now.',
+          ],
+        }));
+      });
+    })));
+  }
+
+  /** Someone walks a few tiles, step by step, as the player does. */
+  private walkNpc(who: NpcSprite, facing: Facing, steps: number, done?: () => void) {
+    if (steps <= 0) {
+      this.pose(who.sprite, facing, 0);
+      done?.();
+      return;
+    }
+    const [dx, dy] = DELTA[facing];
+    who.npc.x += dx;
+    who.npc.y += dy;
+    this.pose(who.sprite, facing, steps % 2 ? 1 : 2);
+    who.sprite.setDepth(who.npc.y);
+    this.tweens.add({
+      targets: who.sprite, x: who.sprite.x + dx * TILE, y: who.sprite.y + dy * TILE, duration: STEP_MS,
+      onUpdate: (tween) => tween.progress >= 0.5 && this.pose(who.sprite, facing, 0),
+      onComplete: () => this.walkNpc(who, facing, steps - 1, done),
+    });
+  }
+
+  /** A little hop on the spot, `times` times: delight, in Emerald. */
+  private jump(sprite: Phaser.GameObjects.Sprite, times: number, done?: () => void) {
+    this.tweens.add({
+      targets: sprite, y: sprite.y - 6, duration: 110, ease: 'Quad.easeOut', yoyo: true, repeat: times - 1,
+      onRepeat: () => play('blip'), onStart: () => play('blip'), onComplete: () => done?.(),
+    });
+  }
+
+  /** The "!" that pops up over someone's head. */
+  private exclaim(sprite: Phaser.GameObjects.Sprite) {
+    const bubble = this.add.graphics();
+    bubble.fillStyle(0x383850).fillRoundedRect(-6, -14, 12, 14, 3);
+    bubble.fillStyle(0xf8f8f8).fillRoundedRect(-5, -13, 10, 12, 2);
+    bubble.fillStyle(0xd84040).fillRect(-1, -11, 2, 5).fillRect(-1, -4, 2, 2);
+    bubble.fillStyle(0xf8f8f8).fillTriangle(-2, -1, 2, -1, 0, 2);
+    bubble.setPosition(sprite.x, sprite.y - sprite.height - 2).setDepth(999).setScale(0);
+    this.tweens.add({ targets: bubble, scale: 1, duration: 120, ease: 'Back.easeOut' });
+    this.time.delayedCall(1100, () => bubble.destroy());
   }
 
   /** ZÉ offers you his seat at the card table. */

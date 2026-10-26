@@ -12,24 +12,33 @@
  *   props  – trees, lamps, benches…: sprites you can walk behind (see props.ts)
  *   look   – text for every tile of one kind, or every prop of one kind
  *   tram   – the row with the tram rails, if a tram runs here
+ *   changes – tiles that change once something has happened in the story
+ *
+ * A warp, talk, NPC or prop with a `flag` is only there once that's happened (story.ts), and one
+ * with `unless` only until then.
  *
  * Coordinates are in tiles, counted from the top-left corner (0, 0).
  */
 import type { Painting } from './paintings';
 import type { PropName } from './props';
+import type { Flag } from './story';
 import type { TilesetName } from './tiles';
 
 export type Facing = 'up' | 'down' | 'left' | 'right';
-export type MapId = 'bedroom' | 'living' | 'largo' | 'studio';
+export type MapId = 'bedroom' | 'living' | 'largo' | 'studio' | 'garden';
 
-export interface Warp { x: number; y: number; to: MapId; toX: number; toY: number; facing: Facing }
-export interface Talk { x: number; y: number; lines: string[] }
-export interface Npc { x: number; y: number; facing: Facing; sprite: string; lines: string[]; game?: 'sueca' }
+interface When { flag?: Flag; unless?: Flag }
+export interface Warp extends When { x: number; y: number; to: MapId; toX: number; toY: number; facing: Facing }
+export interface Talk extends When { x: number; y: number; lines: string[] }
+/** `game`: offers a game after their lines. `quest`: has something to ask of you (WorldScene). */
+export interface Npc extends When { x: number; y: number; facing: Facing; sprite: string; lines: string[]; game?: 'sueca'; quest?: 'raccoon' }
 /**
  * A prop, placed by its top-left tile. `lines` overrides the map's `look` text for it; `flip` mirrors it.
  * `painting`: one of Alex's paintings (paintings.ts) is part of this prop, to lift out and look at in 3D.
  */
-export interface Prop { x: number; y: number; sprite: PropName; lines?: string[]; flip?: boolean; painting?: Painting }
+export interface Prop extends When { x: number; y: number; sprite: PropName; lines?: string[]; flip?: boolean; painting?: Painting }
+/** Once `flag` is set, these rows of tiles are written over the map from (x, y). */
+export interface Change { flag: Flag; x: number; y: number; rows: string[] }
 
 export interface GameMap {
   name: string;
@@ -42,6 +51,7 @@ export interface GameMap {
   props?: Prop[];
   look: Record<string, string[]>;
   tram?: { row: number };
+  changes?: Change[];
 }
 
 // Indoors:  # wall  w wall base  _ floor  o rug  W window  k clock  U/D stairs up/down
@@ -177,7 +187,11 @@ export const MAPS: Record<MapId, GameMap> = {
     warps: [
       { x: 18, y: 34, to: 'living', toX: 6, toY: 7, facing: 'up' },
       { x: 6, y: 28, to: 'studio', toX: 7, toY: 8, facing: 'up' },
+      // The convent's garden, once the grandma has opened its gate.
+      { x: 46, y: 21, to: 'garden', toX: 1, toY: 9, facing: 'right', flag: 'garden-open' },
+      { x: 46, y: 22, to: 'garden', toX: 1, toY: 10, facing: 'right', flag: 'garden-open' },
     ],
+    changes: [{ flag: 'garden-open', x: 46, y: 21, rows: ['G', 'G'] }], // the gate stands open
     talk: [
       { x: 43, y: 30, lines: ['WORK', 'Opening soon!'] },
       {
@@ -189,7 +203,10 @@ export const MAPS: Record<MapId, GameMap> = {
         ],
       },
       { x: 21, y: 13, lines: ['CAFÉ', 'Closed. Back in 5 minutes.'] },
-      ...[21, 22].map((y) => ({ x: 46, y, lines: ['The gate is locked.', 'Through the bars: the convent\'s garden, and a cat asleep on the path.'] })),
+      ...[21, 22].map((y) => ({
+        x: 46, y, unless: 'garden-open' as const,
+        lines: ['The gate is locked.', 'Through the bars: the convent\'s garden, and a cat asleep on the path.'],
+      })),
     ],
     npcs: [
       // Four old men deep in a game of sueca, under the plane trees. ZÉ's back is
@@ -201,17 +218,18 @@ export const MAPS: Record<MapId, GameMap> = {
         lines: ['ZÉ: Ai, my back... I\'ve been sat at this table since lunch.', 'ZÉ: You, rapaz! Do you play sueca? Take my seat for a hand?'],
       },
       { x: 19, y: 24, facing: 'right', sprite: 'old-bald', lines: ['QUIM: Sorry, we\'re four already. Sueca only takes four.', 'QUIM: Though ZÉ won\'t stop moaning about his back...'] },
-      // The grandma by the convent gate, and her raccoon. She'd trade something for a painting
-      // of him (Alex's watercolour, found among the drawings); what she gives is the gate's key.
+      // The grandma by the convent gate, and her raccoon. Bring her the painting of him (on the
+      // easel in the arts studio) and she opens the gate and takes you into the convent's garden,
+      // where they are from then on (WorldScene.giveRaccoon).
       {
-        x: 39, y: 21, facing: 'left', sprite: 'grandma',
+        x: 39, y: 21, facing: 'left', sprite: 'grandma', quest: 'raccoon', unless: 'garden-open',
         lines: [
           'Bom dia! This is GUAXINIM, my raccoon. Say olá!',
           'I have always wanted a painting of him. Nobody ever gets his mask quite right.',
           'Bring me a good painting of GUAXINIM and I will make it worth your while.',
         ],
       },
-      { x: 40, y: 21, facing: 'left', sprite: 'raccoon', lines: ['GUAXINIM peers up at you from behind its little mask.'] },
+      { x: 40, y: 21, facing: 'left', sprite: 'raccoon', unless: 'garden-open', lines: ['GUAXINIM peers up at you from behind its little mask.'] },
     ],
     props: [
       // The garden: gazebo, plane trees, benches, the card table.
@@ -398,6 +416,75 @@ export const MAPS: Record<MapId, GameMap> = {
       beanbag: ['A beanbag, slumped into the shape of whoever sat in it last.', 'There is a sketchbook on it, full of half-drawn hands.'],
       bucket: ['A bucket of brushes and rollers. Some of them are still wet.'],
       'book-pile': ['A pile of books: How to Draw, Pottery for Beginners, Learn Guitar in 30 Days...', 'The one on top is open at page 2.'],
+    },
+  },
+
+  // The convent's garden, behind the Mosteiro, through the gate at the end of the lane: the long
+  // white convent wing along the top, its wall round the rest, lawns and orange trees either
+  // side of two paths that cross at a fountain, the nuns' jacaranda, and the cat.
+  garden: {
+    name: "CONVENT'S GARDEN",
+    tileset: 'town',
+    ground: '=',
+    rows: [
+      'rrrrrrrrrrrrrrrrrr',
+      'VVVVVVVVVVVVVVVVVV',
+      'VVVVVVVVVVVVVVVVVV',
+      'VVVVVVVVVVVVVVVVVV',
+      'VVVVVVVVVVVVVVVVVV',
+      'w:::::::==:::::::w',
+      'w:::::::==:::*:::w',
+      'w:::::::==:::::::w',
+      'w::*:::====::::*:w',
+      'G================w',
+      'G================w',
+      'w::::::====::::::w',
+      'w*::::::==:pp::::w',
+      'w:::::::==:pp:::*w',
+      'w:::*:::==:::::::w',
+      'wwwwwwwwwwwwwwwwww',
+    ],
+    warps: [
+      { x: 0, y: 9, to: 'largo', toX: 45, toY: 21, facing: 'left' },
+      { x: 0, y: 10, to: 'largo', toX: 45, toY: 22, facing: 'left' },
+    ],
+    talk: [],
+    npcs: [
+      {
+        x: 3, y: 9, facing: 'left', sprite: 'grandma',
+        lines: [
+          'GRANDMA: The painting is going right above my bed. GUAXINIM can look at himself all day.',
+          'GRANDMA: Come whenever you like. The gate is open for you now.',
+        ],
+      },
+      { x: 4, y: 10, facing: 'left', sprite: 'raccoon', lines: ['GUAXINIM is sniffing at the cat. The cat does not wake up.'] },
+    ],
+    props: [
+      { x: 1, y: 5, sprite: 'jacaranda' },
+      { x: 5, y: 5, sprite: 'orange' },
+      { x: 12, y: 5, sprite: 'orange' },
+      { x: 15, y: 5, sprite: 'orange' },
+      { x: 11, y: 7, sprite: 'bench' },
+      { x: 6, y: 7, sprite: 'lamp' },
+      { x: 8, y: 9, sprite: 'fountain' },
+      { x: 11, y: 11, sprite: 'bench' },
+      { x: 14, y: 11, sprite: 'cedar' },
+      { x: 2, y: 12, sprite: 'orange' },
+      { x: 5, y: 12, sprite: 'bush' },
+      { x: 9, y: 13, sprite: 'cat' },
+    ],
+    look: {
+      V: ['The back of the convent. Its windows look out over the garden, as they have for seven hundred years.'],
+      w: ["The convent's garden wall."],
+      p: ['A flower bed. Someone still weeds it.'],
+      jacaranda: ['The jacaranda the nuns planted. In June the whole garden turns purple.'],
+      orange: ['An orange tree. These ones are sweet: nobody outside the wall knows.'],
+      fountain: ['A stone fountain, still running. The water is very cold.'],
+      bench: ['A bench under the trees. Very quiet in here.'],
+      cedar: ['A cedar, dark and tall. It smells of Christmas.'],
+      bush: ['A bush, clipped round as a ball.'],
+      lamp: ['A garden lamp, the old Lisbon kind.'],
+      cat: ['The cat is asleep on the warm stones. It does not care that you are here.'],
     },
   },
 };
