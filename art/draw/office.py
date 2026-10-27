@@ -166,31 +166,6 @@ def chart(c: Canvas):
     outline_all(c, 32, 32)
 
 
-def big_window(c: Canvas):
-    """3×2 on the wall: a wide window over the town: sky, a church tower, the red roofs."""
-    frame, frame_shade = '#f4f2ec', '#c8c2b0'
-    c.rect(frame, 1, 2, 46, 26)
-    sky = ('#a8d8f8', '#c4e6fb', '#e2f3fd')
-    for y in range(4, 26):
-        c.hline(sky[0] if y < 10 else sky[1] if y < 17 else sky[2], 3, 44, y)
-    c.rect('#f8f4e8', 9, 8, 6, 2)                                        # a cloud
-    c.rect('#f8f4e8', 11, 7, 3, 1)
-    c.rect('#e8e2d0', 30, 12, 3, 13)                                     # the Mosteiro's tower
-    c.rect('#d4ccb6', 32, 12, 1, 13)
-    c.rect('#e8e2d0', 29, 10, 5, 2)
-    c.dot('#b85038', 31, 9)
-    for i, x in enumerate(range(3, 45, 6)):                              # roofs, near and far
-        top = 19 + (i * 3) % 4
-        c.rect('#d06848', x, top, 6, 26 - top)
-        c.hline('#e88c60', x, x + 5, top)
-        c.vline('#b85038', x + 5, top, 25)
-    c.rect(frame, 23, 2, 2, 26)                                          # the mullions
-    c.rect(frame, 1, 14, 46, 2)
-    c.hline(frame_shade, 1, 46, 27)
-    c.rect(METAL[2], 0, 28, 48, 2)                                       # the sill
-    outline_all(c, 48, 32)
-
-
 # (name, width, height in tiles, draw)
 PIECES = [
     ('desk-armin', 3, 2, desk(armin)),
@@ -203,5 +178,4 @@ PIECES = [
     ('desk-jarvis', 3, 2, desk(jarvis)),
     ('desk-gameboy', 3, 2, desk(gameboy)),
     ('chart', 2, 2, chart),
-    ('big-window', 3, 2, big_window),
 ]

@@ -19,7 +19,7 @@
  *
  * Coordinates are in tiles, counted from the top-left corner (0, 0).
  */
-import type { Painting, View } from './paintings';
+import type { Painting } from './paintings';
 import type { PropName } from './props';
 import type { Flag } from './story';
 import type { TilesetName } from './tiles';
@@ -35,11 +35,8 @@ export interface Npc extends When { x: number; y: number; facing: Facing; sprite
 /**
  * A prop, placed by its top-left tile. `lines` overrides the map's `look` text for it; `flip` mirrors it.
  * `painting`: one of Alex's paintings (paintings.ts) is part of this prop, to lift out and look at in 3D.
- * `view`: a window, to look out of (the same way, plainly).
  */
-export interface Prop extends When {
-  x: number; y: number; sprite: PropName; lines?: string[]; flip?: boolean; painting?: Painting; view?: View;
-}
+export interface Prop extends When { x: number; y: number; sprite: PropName; lines?: string[]; flip?: boolean; painting?: Painting }
 /** Once `flag` is set, these rows of tiles are written over the map from (x, y). */
 export interface Change { flag: Flag; x: number; y: number; rows: string[] }
 
@@ -518,7 +515,7 @@ export const MAPS: Record<MapId, GameMap> = {
     warps: [
       { x: 7, y: 9, to: 'largo', toX: 43, toY: 31, facing: 'down' },
       { x: 8, y: 9, to: 'largo', toX: 43, toY: 31, facing: 'down' },
-      { x: 3, y: 1, to: 'work-2f', toX: 3, toY: 2, facing: 'down' },
+      ...[2, 3, 4].map((x) => ({ x, y: 1, to: 'work-2f' as const, toX: 3, toY: 2, facing: 'down' as const })),
     ],
     talk: [],
     npcs: [],
@@ -570,15 +567,14 @@ export const MAPS: Record<MapId, GameMap> = {
     },
   },
 
-  // WORK 2F: a desk for each project of Alex's own, the chart of one of them, and a wide window
-  // over the Largo.
+  // WORK 2F: a desk for each project of Alex's own, and the chart of one of them.
   'work-2f': {
-    name: 'WORK 2F',
+    name: 'WORK 2F - PROJECTS',
     tileset: 'interior',
     ground: '_',
     rows: [
-      '#DDD#######k#W#',
-      'wDDDwwwwwwwkwWw',
+      '##DDD#W#W##k#W#',
+      'wwDDDwWwWwwkwWw',
       '_______________',
       '_______________',
       '_______________',
@@ -587,11 +583,10 @@ export const MAPS: Record<MapId, GameMap> = {
       '_______________',
       '_______________',
     ],
-    warps: [{ x: 3, y: 1, to: 'work', toX: 3, toY: 2, facing: 'down' }],
+    warps: [2, 3, 4].map((x) => ({ x, y: 1, to: 'work' as const, toX: 3, toY: 2, facing: 'down' as const })),
     talk: [],
     npcs: [],
     props: [
-      { x: 6, y: 0, sprite: 'big-window', view: 'largo' },
       { x: 9, y: 0, sprite: 'chart' },
       { x: 0, y: 2, sprite: 'monstera' },
       {

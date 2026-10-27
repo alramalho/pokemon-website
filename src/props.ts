@@ -78,7 +78,6 @@ export const PROPS = {
   'desk-jarvis': { feet: ['###', '###'] },
   'desk-gameboy': { feet: ['###', '###'] },
   chart: { feet: ['..', '##'] },
-  'big-window': { feet: ['...', '###'] },
   'book-pile': { feet: ['#'] },
   beanbag: { feet: ['##', '##'] },
   bucket: { feet: ['#'] },
