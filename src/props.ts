@@ -78,6 +78,7 @@ export const PROPS = {
   'desk-jarvis': { feet: ['###', '###'] },
   'desk-gameboy': { feet: ['###', '###'] },
   chart: { feet: ['..', '##'] },
+  'computer-pile': { feet: ['...', '###', '###'] }, // every dropped project, in a skip
   'book-pile': { feet: ['#'] },
   beanbag: { feet: ['##', '##'] },
   bucket: { feet: ['#'] },

@@ -567,7 +567,8 @@ export const MAPS: Record<MapId, GameMap> = {
     },
   },
 
-  // WORK 2F: a desk for each project of Alex's own, and the chart of one of them.
+  // WORK 2F: a desk for each project of Alex's own, the chart of one of them, and in the corner
+  // a skip heaped with all the projects he dropped.
   'work-2f': {
     name: 'WORK 2F - PROJECTS',
     tileset: 'interior',
@@ -608,14 +609,18 @@ export const MAPS: Record<MapId, GameMap> = {
       },
       { x: 3, y: 6, sprite: 'office-chair' },
       { x: 11, y: 6, sprite: 'office-chair' },
-      { x: 12, y: 7, sprite: 'boxes' },
+      { x: 12, y: 6, sprite: 'computer-pile' },
     ],
     look: {
       W: ['Rooftops, all the way to the river.'],
       k: ["It's a clock. It's later than you think."],
       chart: ['A chart. It climbs, flattens out, and stops at a red cross.', 'A sticky note on it says: TOO EARLY.'],
       monstera: ['A monstera. It has seen a few launches.'],
-      boxes: ['Boxes of old prototypes, stickers and T-shirts nobody ordered.'],
+      'computer-pile': [
+        'A skip piled high with old computers: every project Alex started, and dropped.',
+        'There are a LOT of them.',
+        'One of the screens is still on, running something nobody remembers.',
+      ],
       'office-chair': ['An office chair. It still spins.'],
     },
   },
