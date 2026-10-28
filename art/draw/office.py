@@ -3,7 +3,8 @@ monitor (in the company's colours, with a tiny version of its logo), an office c
 things on the walls: a whiteboard, a water cooler. Upstairs, a desk per project of his own, and on
 the wall the chart of one of them. (The boxes of dropped projects in the corner up there aren't
 drawn here: they're art/pieces/dropped-projects.png, made by art/pixelize.py from a generated
-image, art/generated/dropped-projects.png.)"""
+image, art/generated/dropped-projects.png, with
+`--size 64x64 --colours 20 --blur 0.15 --contrast 1.35 --colour 0.85 --brightness 1.12 --ink 38`.)"""
 from common import Canvas
 from studio import CANVAS, DARK, LEAF, METAL, PAINT, PINE, ellipse, line, outline_all  # noqa: F401
 
