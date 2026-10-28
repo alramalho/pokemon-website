@@ -1,7 +1,9 @@
 """The WORK building: an office with one desk per job Alex has had, each with its company on the
 monitor (in the company's colours, with a tiny version of its logo), an office chair, and a few
-things on the walls: a whiteboard, a water cooler. Upstairs, a desk per project of his own, on the
-wall the chart of one of them, and in the corner a skip heaped with all the ones he dropped."""
+things on the walls: a whiteboard, a water cooler. Upstairs, a desk per project of his own, and on
+the wall the chart of one of them. (The boxes of dropped projects in the corner up there aren't
+drawn here: they're art/pieces/dropped-projects.png, made by art/pixelize.py from a generated
+image, art/generated/dropped-projects.png.)"""
 from common import Canvas
 from studio import CANVAS, DARK, LEAF, METAL, PAINT, PINE, ellipse, line, outline_all  # noqa: F401
 
@@ -166,86 +168,6 @@ def chart(c: Canvas):
     outline_all(c, 32, 32)
 
 
-BEIGE = ('#a89870', '#c4b694', '#d8ccb0', '#ece2c8')                    # old computers' plastic
-SKIP = ('#173826', '#24543a', '#2e6a4a', '#3a8a5e')                     # a green metal skip
-
-
-def crt(c: Canvas, x: int, y: int, w: int, h: int, glow: bool = False):
-    """An old CRT monitor: a beige box with a dark, rounded screen (still showing code, maybe)."""
-    c.rect(BEIGE[1], x, y, w, h)
-    c.hline(BEIGE[3], x, x + w - 1, y)
-    c.vline(BEIGE[2], x, y, y + h - 1)
-    c.vline(BEIGE[0], x + w - 1, y, y + h - 1)
-    c.hline(BEIGE[0], x, x + w - 1, y + h - 1)
-    c.rect('#2a3038', x + 2, y + 2, w - 4, h - 5)
-    if glow:
-        for i, ly in enumerate(range(y + 3, y + h - 3, 2)):
-            c.hline('#58c878', x + 3, x + 3 + (i * 3) % (w - 7) + 1, ly)
-    else:
-        c.dot('#4a5664', x + 3, y + 3)
-
-
-def tower(c: Canvas, x: int, y: int, w: int, h: int):
-    """A beige PC tower, its drive slots and a power light."""
-    c.rect(BEIGE[2], x, y, w, h)
-    c.vline(BEIGE[3], x, y, y + h - 1)
-    c.vline(BEIGE[0], x + w - 1, y, y + h - 1)
-    for sy in (y + 2, y + 4):
-        c.hline(BEIGE[0], x + 1, x + w - 2, sy)
-    c.dot('#58c878', x + 1, y + h - 3)
-
-
-def computer_pile(c: Canvas):
-    """3×3: every project Alex dropped, heaped in a skip in the corner: CRT monitors (one still
-    showing code), towers, a laptop, keyboards, tangled cables, a floppy disk."""
-    # The skip: its lid flung open behind, its sloping sides, ribs, little wheels.
-    c.rect(SKIP[1], 4, 14, 40, 6)
-    c.hline(SKIP[3], 4, 43, 14)
-    for y in range(31, 45):
-        inset = (y - 31) // 5
-        c.hline(SKIP[2], 2 + inset, 45 - inset, y)
-        c.dot(SKIP[3], 2 + inset, y)
-        c.dot(SKIP[0], 45 - inset, y)
-    for x in (10, 18, 26, 34):
-        c.vline(SKIP[1], x, 33, 42)
-    c.hline(SKIP[3], 1, 46, 31)                                           # the rim
-    c.hline(SKIP[0], 3, 44, 44)
-    for x in (8, 37):
-        c.rect(DARK[0], x, 45, 3, 3)
-    # The heap, back to front, spilling over the rim.
-    tower(c, 30, 6, 7, 13)
-    crt(c, 7, 10, 13, 11)
-    crt(c, 19, 4, 12, 11, glow=True)
-    c.rect(METAL[2], 32, 17, 11, 6)                                       # a laptop, open
-    c.rect('#20304a', 33, 13, 9, 5)
-    c.rect(METAL[1], 32, 12, 11, 1)
-    tower(c, 3, 17, 6, 9)
-    crt(c, 14, 15, 14, 11)
-    c.rect(BEIGE[3], 26, 21, 14, 3)                                       # a keyboard, askew
-    for x in range(27, 39, 2):
-        c.dot(BEIGE[0], x, 22)
-    # …and more, over the rim: a tower on its side, another monitor, another keyboard.
-    c.rect(BEIGE[2], 2, 25, 14, 6)
-    c.hline(BEIGE[3], 2, 15, 25)
-    c.hline(BEIGE[0], 2, 15, 30)
-    for x in (5, 7):
-        c.vline(BEIGE[0], x, 26, 29)
-    c.dot('#58c878', 13, 28)
-    crt(c, 27, 24, 12, 9)
-    c.rect(BEIGE[3], 14, 28, 13, 3)
-    for x in range(15, 26, 2):
-        c.dot(BEIGE[0], x, 29)
-    for (x0, y0), (x1, y1) in (((9, 23), (15, 27)), ((28, 18), (34, 26)), ((36, 9), (42, 16)), ((40, 22), (44, 27))):
-        line(c, DARK[0], x0, y0, x1, y1)                                  # cables everywhere
-    c.rect('#3a3a48', 40, 4, 5, 5)                                        # a floppy disk on top
-    c.rect(METAL[2], 41, 4, 3, 2)
-    outline_all(c, 48, 48)
-    # Spilled on the floor in front: a keyboard and a mouse on its cable.
-    c.rect(BEIGE[3], 4, 46, 9, 2)
-    ellipse(c, BEIGE[2], 19.5, 46.5, 1.5, 1)
-    line(c, DARK[1], 21, 46, 25, 47)
-
-
 # (name, width, height in tiles, draw)
 PIECES = [
     ('desk-armin', 3, 2, desk(armin)),
@@ -258,5 +180,4 @@ PIECES = [
     ('desk-jarvis', 3, 2, desk(jarvis)),
     ('desk-gameboy', 3, 2, desk(gameboy)),
     ('chart', 2, 2, chart),
-    ('computer-pile', 3, 3, computer_pile),
 ]

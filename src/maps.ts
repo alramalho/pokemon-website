@@ -568,7 +568,7 @@ export const MAPS: Record<MapId, GameMap> = {
   },
 
   // WORK 2F: a desk for each project of Alex's own, the chart of one of them, and in the corner
-  // a skip heaped with all the projects he dropped.
+  // boxes of all the projects he dropped.
   'work-2f': {
     name: 'WORK 2F - PROJECTS',
     tileset: 'interior',
@@ -600,7 +600,7 @@ export const MAPS: Record<MapId, GameMap> = {
         ],
       },
       {
-        x: 10, y: 4, sprite: 'desk-gameboy',
+        x: 8, y: 4, sprite: 'desk-gameboy',
         lines: [
           'ALEXRAMALHO.DEV (2026).',
           "This website, as a game: Alex's corner of Odivelas, in the style of POKéMON EMERALD.",
@@ -608,18 +608,18 @@ export const MAPS: Record<MapId, GameMap> = {
         ],
       },
       { x: 3, y: 6, sprite: 'office-chair' },
-      { x: 11, y: 6, sprite: 'office-chair' },
-      { x: 12, y: 6, sprite: 'computer-pile' },
+      { x: 9, y: 6, sprite: 'office-chair' },
+      { x: 11, y: 5, sprite: 'dropped-projects' },
     ],
     look: {
       W: ['Rooftops, all the way to the river.'],
       k: ["It's a clock. It's later than you think."],
       chart: ['A chart. It climbs, flattens out, and stops at a red cross.', 'A sticky note on it says: TOO EARLY.'],
       monstera: ['A monstera. It has seen a few launches.'],
-      'computer-pile': [
-        'A skip piled high with old computers: every project Alex started, and dropped.',
+      'dropped-projects': [
+        'Boxes and boxes of old computers, cables and prototypes: every project Alex started, and dropped.',
         'There are a LOT of them.',
-        'One of the screens is still on, running something nobody remembers.',
+        'Some are still labelled. Most just say MISC.',
       ],
       'office-chair': ['An office chair. It still spins.'],
     },
