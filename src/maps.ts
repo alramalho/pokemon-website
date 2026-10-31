@@ -20,6 +20,7 @@
  * Coordinates are in tiles, counted from the top-left corner (0, 0).
  */
 import type { Painting } from './paintings';
+import type { Project } from './projects';
 import type { PropName } from './props';
 import type { Flag } from './story';
 import type { TilesetName } from './tiles';
@@ -29,14 +30,21 @@ export type MapId = 'bedroom' | 'living' | 'largo' | 'studio' | 'garden' | 'work
 
 interface When { flag?: Flag; unless?: Flag }
 export interface Warp extends When { x: number; y: number; to: MapId; toX: number; toY: number; facing: Facing }
-export interface Talk extends When { x: number; y: number; lines: string[] }
+export interface Talk extends When {
+  x: number; y: number; lines: string[];
+  project?: Project; // asks to open it after the lines…
+  lift?: { piece: string; x: number; y: number }; // …lifting this piece of the Lisbon sheet, drawn at tile (x, y), off the map
+}
 /** `game`: offers a game after their lines. `quest`: has something to ask of you (WorldScene). */
 export interface Npc extends When { x: number; y: number; facing: Facing; sprite: string; lines: string[]; game?: 'sueca'; quest?: 'raccoon' }
 /**
  * A prop, placed by its top-left tile. `lines` overrides the map's `look` text for it; `flip` mirrors it.
  * `painting`: one of Alex's paintings (paintings.ts) is part of this prop, to lift out and look at in 3D.
  */
-export interface Prop extends When { x: number; y: number; sprite: PropName; lines?: string[]; flip?: boolean; painting?: Painting }
+export interface Prop extends When {
+  x: number; y: number; sprite: PropName; lines?: string[]; flip?: boolean; painting?: Painting;
+  project?: Project | Project[]; // a desk whose screen opens the project (or one of them) itself
+}
 /** Once `flag` is set, these rows of tiles are written over the map from (x, y). */
 export interface Change { flag: Flag; x: number; y: number; rows: string[] }
 
@@ -195,7 +203,7 @@ export const MAPS: Record<MapId, GameMap> = {
     changes: [{ flag: 'garden-open', x: 46, y: 21, rows: ['G', 'G'] }], // the gate stands open
     talk: [
       {
-        x: 2, y: 33,
+        x: 2, y: 33, project: 'chapim', lift: { piece: 'camara', x: 0, y: 27 },
         lines: [
           'CÂMARA MUNICIPAL. Home of AMIGOS DO CHAPIM, an association Alex co-founded.',
           'It gives kids from underfunded neighbourhoods a way to channel their energy into creative expression.',
@@ -528,7 +536,7 @@ export const MAPS: Record<MapId, GameMap> = {
       { x: 0, y: 2, sprite: 'monstera' },
       { x: 14, y: 2, sprite: 'water-cooler' },
       {
-        x: 1, y: 3, sprite: 'desk-armin',
+        x: 1, y: 3, sprite: 'desk-armin', project: 'armin',
         lines: [
           'AI LEAD at ARMIN (chatarmin.com).',
           'May 2025 to May 2026. Remote.',
@@ -536,11 +544,11 @@ export const MAPS: Record<MapId, GameMap> = {
         ],
       },
       {
-        x: 11, y: 3, sprite: 'desk-gnosis',
+        x: 11, y: 3, sprite: 'desk-gnosis', project: 'gnosis',
         lines: ['SENIOR SOFTWARE ENGINEER at GNOSIS PAY.', 'June 2024 to October 2025. Freelance.'],
       },
       {
-        x: 1, y: 6, sprite: 'desk-hippo',
+        x: 1, y: 6, sprite: 'desk-hippo', project: 'hippo',
         lines: [
           'CTO at the HIPPO AI FOUNDATION.',
           'January 2023 to January 2024. Berlin.',
@@ -595,7 +603,7 @@ export const MAPS: Record<MapId, GameMap> = {
       { x: 9, y: 0, sprite: 'chart' },
       { x: 0, y: 2, sprite: 'monstera' },
       {
-        x: 2, y: 4, sprite: 'desk-jarvis',
+        x: 2, y: 4, sprite: 'desk-jarvis', project: 'jarvis',
         lines: [
           'HEYJARVIS.CO (2023).',
           'An agent-based personal assistant, built when the best model around was GPT-3.5.',
@@ -604,7 +612,7 @@ export const MAPS: Record<MapId, GameMap> = {
         ],
       },
       {
-        x: 8, y: 4, sprite: 'desk-gameboy',
+        x: 8, y: 4, sprite: 'desk-gameboy', project: 'gameboy',
         lines: [
           'ALEXRAMALHO.DEV (2026).',
           "This website, as a game: Alex's corner of Odivelas, in the style of POKéMON EMERALD.",

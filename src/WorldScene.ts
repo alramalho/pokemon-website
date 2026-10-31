@@ -10,6 +10,9 @@ import { bag, PAINTINGS, paintingImage, paintingMini, type Painting } from './pa
 import { propFootprint } from './props';
 import { onPage } from './onPage';
 import { preloadPaintings, showPainting, type InGameShowcase } from './showcase/inGame';
+import { openTab, showProject, type InGameProject } from './project/inGame';
+import type { Rect } from './project/index';
+import { PROJECTS, type Project } from './projects';
 import { StartMenu } from './StartMenu';
 import { RULES } from './sueca';
 import { buildTiles, SHEET_FILES, TILE, type SheetLayout, type SheetName } from './tiles';
@@ -18,6 +21,7 @@ import { Tram } from './Tram';
 const STEP_MS = 240; // time to walk one tile
 const RUN_MS = 120; // …and to run it, holding B
 const BUMP_MS = 360; // walking into a wall
+const SCREEN = { x: 12, y: 0, width: 22, height: 15 }; // a desk's monitor, in the desk's pixels (art/draw/office.py)
 const TURN_MS = 90; // a quick tap from standing only turns you around
 
 const DELTA: Record<Facing, [number, number]> = {
@@ -78,6 +82,7 @@ export class WorldScene extends Phaser.Scene {
   private dialogue!: Dialogue;
   private startMenu!: StartMenu;
   private showcase?: InGameShowcase; // one of Alex's paintings, lifted out of the game
+  private project?: InGameProject; // one of Alex's projects, open over the whole page
 
   private tx = 0;
   private ty = 0;
@@ -117,6 +122,7 @@ export class WorldScene extends Phaser.Scene {
     this.propFeet.clear();
     this.tram = undefined;
     this.showcase = undefined;
+    this.project = undefined;
 
     if (!this.textures.exists('mom')) {
       slicePlayer(this);
@@ -233,6 +239,10 @@ export class WorldScene extends Phaser.Scene {
       for (const button of ['a', 'b'] as const) if (pressed.has(button)) this.showcase.press(button);
       return;
     }
+    if (this.project) {
+      if (pressed.has('b')) this.project.close();
+      return;
+    }
     if (this.startMenu.isOpen) {
       this.startMenu.input(pressed);
       return;
@@ -346,7 +356,17 @@ export class WorldScene extends Phaser.Scene {
     }
     const prop = this.props.find(({ prop }) =>
       propFootprint(prop.sprite, prop.x, prop.y).blocked.some(([bx, by]) => bx === x && by === y))?.prop;
-    const lines = this.map.talk.find((t) => t.x === x && t.y === y)?.lines
+    const talk = this.map.talk.find((t) => t.x === x && t.y === y);
+    if (talk?.project && talk.lift) {
+      const { piece, x: px, y: py } = talk.lift;
+      const frame = this.textures.getFrame('lisbon', piece);
+      this.offerProject(talk.lines, talk.project, () => ({
+        mini: this.picture(piece, 0, 0, frame.cutWidth, frame.cutHeight).toDataURL('image/png'),
+        from: onPage(this, px * TILE, py * TILE, frame.cutWidth, frame.cutHeight),
+      }));
+      return;
+    }
+    const lines = talk?.lines
       ?? (prop && (prop.lines ?? this.map.look[prop.sprite]))
       ?? this.map.look[this.map.rows[y]?.[x] ?? ''];
     if (prop?.painting) {
@@ -355,7 +375,60 @@ export class WorldScene extends Phaser.Scene {
       else this.lookAtPainting(entry, prop.painting);
       return;
     }
+    if (prop?.project) {
+      const { sprite } = this.props.find((p) => p.prop === prop)!;
+      this.offerProject(lines ?? [], prop.project, () => ({
+        mini: this.deskScreen(prop.sprite),
+        from: onPage(this, sprite.x + SCREEN.x, sprite.y + SCREEN.y, SCREEN.width, SCREEN.height),
+      }));
+      return;
+    }
     if (lines) this.dialogue.open(lines);
+  }
+
+  /**
+   * After a desk's words (or a building's): "Check it out?", and if so, open the project from
+   * there: `lift` says what lifts off the map to become the project, and where it is on the page.
+   */
+  private offerProject(lines: string[], project: Project | Project[], lift: () => { mini: string; from: Rect }) {
+    const projects = Array.isArray(project) ? project : [project];
+    if (projects.length === 1 && PROJECTS[projects[0]].newTab) {
+      const { url, label } = PROJECTS[projects[0]];
+      this.dialogue.ask([...lines, `Open ${label.toUpperCase()} in a new tab?`], ['YES', 'NO'], (choice) => choice === 0 && openTab(url));
+      return;
+    }
+    const question = projects.length > 1 ? 'Check one out?' : 'Check it out?';
+    const options = projects.length > 1 ? [...projects.map((p) => PROJECTS[p].label.toUpperCase()), 'NO'] : ['YES', 'NO'];
+    this.dialogue.ask([...lines, question], options, (choice) => {
+      if (choice < projects.length) this.openProject(projects[choice], lift());
+    });
+  }
+
+  /**
+   * Lift a desk's screen (or a building) out of the game and open the project itself over the
+   * whole page (src/project/). The world waits; B (or the box in the corner) brings it back.
+   */
+  private openProject(project: Project, lift: { mini: string; from: Rect }) {
+    play('blip');
+    this.project = showProject({ ...PROJECTS[project], ...lift }, () => (this.project = undefined));
+  }
+
+  /** A rectangle of a piece of the Lisbon sheet, as a picture (a data: URL). */
+  private picture(piece: string, x: number, y: number, width: number, height: number) {
+    const frame = this.textures.getFrame('lisbon', piece);
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d')!.drawImage(frame.source.image as CanvasImageSource, frame.cutX + x, frame.cutY + y, width, height, 0, 0, width, height);
+    return canvas;
+  }
+
+  /** The monitor on a desk, as a picture: what lifts off the desk when its project opens. */
+  private deskScreen(piece: string) {
+    const canvas = this.picture(piece, SCREEN.x, SCREEN.y, SCREEN.width, SCREEN.height);
+    // The papers on the desk lap over the monitor's left edge: carry its frame on down instead.
+    canvas.getContext('2d')!.drawImage(canvas, 0, 4, 1, 1, 0, 9, 1, SCREEN.height - 9);
+    return canvas.toDataURL('image/png');
   }
 
   /**
