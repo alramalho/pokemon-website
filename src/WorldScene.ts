@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ANIMALS, NPC_SHEET, PLAYER_RUN_SHEET, PLAYER_SHEET, sliceAnimals, sliceNpcs, slicePlayer } from './characters';
-import { isHeld, takePresses, TURBO, type Button } from './controls';
+import { EMBEDDED, isHeld, takePresses, TURBO, type Button } from './controls';
 import { Dialogue, TEXT_STYLE } from './Dialogue';
 import { play } from './sound';
 import LISBON from './lisbon-sheet.json';
@@ -454,6 +454,8 @@ export class WorldScene extends Phaser.Scene {
           return;
         }
         bag.push(painting);
+        // The plain portfolio on the Game Boy's page shows the paintings that have been found.
+        if (EMBEDDED) window.parent.postMessage({ kind: 'painting-found', painting }, '*');
         play('item');
         this.dialogue.open([`You got the ${def.name} watercolour!`, `You put it in your BAG.`]);
       },
