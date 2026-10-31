@@ -80,6 +80,11 @@ export const PROPS = {
   'desk-berlin': { feet: ['###', '###'] },
   chart: { feet: ['..', '##'] },
   'dropped-projects': { feet: ['....', '.##.', '####', '####'] }, // boxes of every dropped project
+  'ping-pong': { feet: ['####', '####'] },
+  'rolling-whiteboard': { feet: ['..', '..', '##'], fade: true },
+  'armchair-right': { feet: ['#', '#'] },
+  'armchair-left': { feet: ['#', '#'] },
+  'lounge-table': { feet: ['.', '#'] },
   'book-pile': { feet: ['#'] },
   beanbag: { feet: ['##', '##'] },
   bucket: { feet: ['#'] },

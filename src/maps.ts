@@ -527,7 +527,7 @@ export const MAPS: Record<MapId, GameMap> = {
     warps: [
       { x: 7, y: 9, to: 'largo', toX: 24, toY: 35, facing: 'down' },
       { x: 8, y: 9, to: 'largo', toX: 24, toY: 35, facing: 'down' },
-      ...[2, 3, 4].map((x) => ({ x, y: 1, to: 'work-2f' as const, toX: 3, toY: 2, facing: 'down' as const })),
+      { x: 3, y: 1, to: 'work-2f', toX: 3, toY: 2, facing: 'down' }, // the stairs' middle step: the way through
     ],
     talk: [],
     npcs: [],
@@ -581,27 +581,33 @@ export const MAPS: Record<MapId, GameMap> = {
 
   // WORK 2F: a desk for each project of Alex's own, the chart of one of them, and in the corner
   // boxes of all the projects he dropped.
+  // Upstairs, the projects: a startup's lab, like a POKéMON professor's but with a ping pong
+  // table and couches, and a desk per project.
   'work-2f': {
     name: 'WORK 2F - PROJECTS',
     tileset: 'interior',
-    ground: '_',
+    ground: 'L',
     rows: [
-      '##DDD#W#W##k#W#',
-      'wwDDDwWwWwwkwWw',
-      '_______________',
-      '_______________',
-      '_______________',
-      '_______________',
-      '_______________',
-      '_______________',
-      '_______________',
+      '##DDD#W#W####k#W#W##',
+      'wwDDDwWwWwwwwkwWwWww',
+      'LLLLLLLLLLLLSSLRRLPL',
+      'LLLLLLLLLLLLSSLRRLLL',
+      'LLLLLLLLLLLLLLLLLLLL',
+      'LLLLLLLLLLLLLLLLLLLL',
+      'LLLLLLLLLLLLLLLLLLLL',
+      'LLLLLLLLLLLLLLLLLLLL',
+      'oooooooLLLLLLLLLLLLL',
+      'oooooooLLLLLLLLLLLLL',
+      'oooooooLLLLLLLLLSSSS',
+      'oooooooLPLLLLPLLSSSS',
     ],
-    warps: [2, 3, 4].map((x) => ({ x, y: 1, to: 'work' as const, toX: 3, toY: 2, facing: 'down' as const })),
+    warps: [{ x: 3, y: 1, to: 'work', toX: 3, toY: 2, facing: 'down' }], // the stairs' middle step
     talk: [],
     npcs: [],
     props: [
       { x: 9, y: 0, sprite: 'chart' },
       { x: 0, y: 2, sprite: 'monstera' },
+      // A desk per project, and a whiteboard on wheels for planning the next one.
       {
         x: 2, y: 4, sprite: 'desk-jarvis', project: 'jarvis',
         lines: [
@@ -612,7 +618,7 @@ export const MAPS: Record<MapId, GameMap> = {
         ],
       },
       {
-        x: 8, y: 4, sprite: 'desk-berlin',
+        x: 7, y: 4, sprite: 'desk-berlin', project: 'berlin',
         lines: [
           'BERLIN BUILDING IDENTIFIER (2022).',
           "Alex's first AI project that really worked: show it a photo of a building in Berlin, and it tells you which one it is.",
@@ -620,20 +626,31 @@ export const MAPS: Record<MapId, GameMap> = {
         ],
       },
       { x: 3, y: 6, sprite: 'office-chair' },
-      { x: 9, y: 6, sprite: 'office-chair' },
-      { x: 11, y: 5, sprite: 'dropped-projects' },
+      { x: 8, y: 6, sprite: 'office-chair' },
+      { x: 14, y: 4, sprite: 'rolling-whiteboard' },
+      // The lounge, on a rug: armchairs facing each other across a table. And the ping pong table.
+      { x: 1, y: 8, sprite: 'armchair-right' },
+      { x: 1, y: 10, sprite: 'armchair-right' },
+      { x: 3, y: 9, sprite: 'lounge-table' },
+      { x: 5, y: 8, sprite: 'armchair-left' },
+      { x: 5, y: 10, sprite: 'armchair-left' },
+      { x: 9, y: 8, sprite: 'ping-pong' },
     ],
     look: {
       W: ['Rooftops, all the way to the river.'],
       k: ["It's a clock. It's later than you think."],
       chart: ['A chart. It climbs, flattens out, and stops at a red cross.', 'A sticky note on it says: TOO EARLY.'],
       monstera: ['A monstera. It has seen a few launches.'],
-      'dropped-projects': [
-        'Boxes and boxes of old computers, cables and prototypes: every project Alex started, and dropped.',
-        'There are a LOT of them.',
-        'Some are still labelled. Most just say MISC.',
-      ],
       'office-chair': ['An office chair. It still spins.'],
+      S: ['Shelves of papers and notebooks. Some of them have even been read.'],
+      R: ['A big machine with a red dome. It hums.', 'Nobody remembers what it was for.'],
+      P: ['A potted plant. Somebody remembers to water it.'],
+      'ping-pong': ['A ping pong table. The score on the net says 20-19.', 'Nobody has dared to play the last point.'],
+      'rolling-whiteboard': ['A whiteboard on wheels: a plan, a timeline, and a line going up.', 'Somebody wrote SHIP IT in the corner, then rubbed it out.'],
+      'armchair-right': ['A comfy armchair. The best ideas happen here, apparently.'],
+      'armchair-left': ['A comfy armchair. It has the shape of whoever sat in it last.'],
+      'lounge-table': ['A little table with a plant, and a cold coffee.'],
+      o: ['A rug, to make it feel less like an office.'],
     },
   },
 };

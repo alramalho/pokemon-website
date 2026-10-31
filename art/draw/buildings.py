@@ -1,6 +1,7 @@
 """The townhouses of Odivelas, built from a spec each, and the rooftops behind them."""
 
 from common import AZULEJO, PLASTER, TILE, TRIM, WOOD, Canvas, roof_courses, window
+from studio import ellipse
 
 
 # Every building. Doors sit in the middle of tile `door` (counted from the left).
@@ -9,12 +10,14 @@ from common import AZULEJO, PLASTER, TILE, TRIM, WOOD, Canvas, roof_courses, win
 #   trim:   painted pilasters and bands (like the cream-and-orange houses of Odivelas)
 #   sash:   painted window frames
 #   frame:  what frames the windows and door, and runs along the cornice, if not limestone
-#   roof:   'black' for a roof of black tiles instead of terracotta
+#   roof:   'black' for a roof of black tiles instead of terracotta, 'lab' for a flat one with skylights
+#   hoods:  little hoods over the ground floor's windows
 BUILDINGS = {
     'home':       dict(w=3, h=5, wall=('plaster', 'yellow'), trim='white', upper='shutters', ground='door', door=1, wood='green', sash='green', chimney='left'),
     # WORK is the odd one out on purpose: charred cedar boards (shou sugi ban), black, with bare
     # cedar shutters, frames and door. Not very Lisbon, but it's what you should look at first.
-    'work':       dict(w=3, h=5, wall=('charred',), upper='shutters', ground='door', door=1, wood='sugi', sash='sugi', frame='cedar', roof='black'),
+    # Upstairs it's a lab, so it has a lab's flat roof with skylights, and round windows.
+    'work':       dict(w=3, h=5, wall=('charred',), upper='portholes', ground='door', door=1, wood='sugi', sash='sugi', frame='cedar', roof='lab', hoods=True),
     'arts':       dict(w=4, h=5, wall=('plaster', 'ochre'), trim='white', upper='each', ground='door', door=1, wood='brown', dormer=True),
     'camara':     dict(w=5, h=7, wall=('plaster', 'white'), trim='ochre', upper='long', ground='door', door=2, wood='brown', sash='green', civic=True),
     'cafe':       dict(w=6, h=5, wall=('plaster', 'cream'), trim='orange', upper='each', ground='shop', door=3, wood='brown', awning=('#c83838', '#f8f4e8')),
@@ -153,6 +156,40 @@ FRAMES = {  # light and shade; the cornice's three courses; the band between flo
 BLACK_ROOF = {'roof0': 'char0', 'roof1': 'char1', 'roof2': 'char2', 'roof3': 'char3', 'roof4': 'char4'}
 
 
+def lab_roof(c: Canvas, W: int):
+    """A flat roof seen from above, like a POKéMON lab's: a concrete parapet round a grid of
+    skylights, and a boxy unit humming on one side."""
+    c.outline('line', 0, 0, W, 19)
+    c.rect('#a4a8b4', 1, 1, W - 2, 17)                                     # the parapet's top
+    c.hline('#c8ccd6', 1, W - 2, 1)
+    c.rect('#868a98', 3, 3, W - 6, 13)                                     # the roof, inside it
+    c.hline('#6c707e', 3, W - 4, 3)
+    for px in range(4, W - 16, 6):                                         # skylights
+        for py in (5, 10):
+            c.rect('#7a8296', px, py, 5, 4)
+            c.rect('#c4d4e6', px + 1, py + 1, 3, 2)
+            c.dot('#eef4fa', px + 1, py + 1)
+    ux = W - 13                                                            # the unit: a vent on a box
+    c.outline('line', ux, 4, 9, 10)
+    c.rect('#a85a48', ux + 1, 5, 7, 8)
+    c.hline('#c87a62', ux + 1, ux + 7, 5)
+    c.vline('#7a3a2e', ux + 7, 6, 12)
+    for y in (8, 10):
+        c.hline('#5a2a22', ux + 2, ux + 6, y)
+    c.hline('#5c606c', 1, W - 2, 18)                                       # its edge, in shadow
+
+
+def porthole(c: Canvas, cx: int, cy: int, frame: tuple):
+    """A round window, framed in `frame`."""
+    ellipse(c, 'line', cx, cy, 6, 6)
+    ellipse(c, frame[0], cx, cy, 5, 5)
+    ellipse(c, 'glass1', cx, cy, 3.5, 3.5)
+    c.dot('glass2', cx - 2, cy - 2)
+    c.dot('glass2', cx - 1, cy - 2)
+    c.dot('glass2', cx - 2, cy - 1)
+    c.hline('glass0', cx - 2, cx + 2, cy - 3)
+
+
 def building(c: Canvas, spec: dict):
     W, H = spec['w'] * TILE, spec['h'] * TILE
     wood = WOOD[spec['wood']]
@@ -161,7 +198,25 @@ def building(c: Canvas, spec: dict):
         dot = c.dot
         c.dot = lambda colour, x, y: dot(BLACK_ROOF.get(colour, colour), x, y) if y < 19 else dot(colour, x, y)
 
-    # Roof and chimney.
+    if spec.get('roof') == 'lab':
+        lab_roof(c, W)
+    else:
+        pitched_roof(c, spec, W)
+
+    # Cornice between roof and facade.
+    if spec.get('roof') == 'black':
+        del c.dot  # back to the Canvas's own
+    c.hline('line', 0, W - 1, 19)
+    c.hline(cornice[0], 0, W - 1, 20)
+    c.hline(cornice[1], 0, W - 1, 21)
+    c.hline(cornice[2], 0, W - 1, 22)
+    c.hline('line', 0, W - 1, 23)
+
+    facade(c, spec, W, H, wood, frame, band, sill)
+
+
+def pitched_roof(c: Canvas, spec: dict, W: int):
+    """A roof of terracotta tiles (or black ones), with a chimney and maybe a dormer."""
     c.hline('line', 1, W - 2, 0)
     c.hline('roof4', 1, W - 2, 1)  # ridge catching the light
     c.hline('roof3', 1, W - 2, 2)
@@ -188,15 +243,9 @@ def building(c: Canvas, spec: dict):
         c.hline('roof1', dx - 1, dx + 12, 5)
         c.hline('roof0', dx - 1, dx + 12, 6)
 
-    # Cornice between roof and facade.
-    if spec.get('roof') == 'black':
-        del c.dot  # back to the Canvas's own
-    c.hline('line', 0, W - 1, 19)
-    c.hline(cornice[0], 0, W - 1, 20)
-    c.hline(cornice[1], 0, W - 1, 21)
-    c.hline(cornice[2], 0, W - 1, 22)
-    c.hline('line', 0, W - 1, 23)
 
+def facade(c: Canvas, spec: dict, W: int, H: int, wood: tuple, frame: tuple, band: tuple, sill: tuple):
+    """The walls, the windows and the door."""
     wall(c, spec['wall'], 1, 24, W - 2, H - 2)
     c.vline('line', 0, 24, H - 1)
     c.vline('line', W - 1, 24, H - 1)
@@ -216,7 +265,9 @@ def building(c: Canvas, spec: dict):
     for f in range(floors):
         top = 24 + f * 28
         for cxw in centres:
-            if spec['upper'] == 'shutters':
+            if spec['upper'] == 'portholes':
+                porthole(c, cxw, top + 11, frame)
+            elif spec['upper'] == 'shutters':
                 window(c, cxw - 5, top + 3, 11, 18, sash=sash, frame=frame)
                 shutters(c, cxw - 5, top + 3, 11, 18, wood)
             else:
@@ -266,6 +317,10 @@ def building(c: Canvas, spec: dict):
                 plinth_gaps.append((centre - 7, centre + 6))
             else:
                 window(c, centre - 4, ground_top + 3, 9, 15, bars=not spec.get('sash'), sash=sash, frame=frame)
+                if spec.get('hoods'):  # a little flat hood over the window
+                    c.rect(wood[1], centre - 6, ground_top + 1, 13, 2)
+                    c.hline(wood[2], centre - 6, centre + 6, ground_top + 1)
+                    c.hline('line', centre - 6, centre + 6, ground_top + 3)
                 c.hline(sill[0], centre - 5, centre + 5, ground_top + 18)
                 c.hline(sill[1], centre - 5, centre + 5, ground_top + 19)
 

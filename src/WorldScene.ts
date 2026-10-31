@@ -409,7 +409,7 @@ export class WorldScene extends Phaser.Scene {
    * whole page (src/project/). The world waits; B (or the box in the corner) brings it back.
    */
   private openProject(project: Project, lift: { mini: string; from: Rect }) {
-    play('blip');
+    play('warp');
     this.project = showProject({ ...PROJECTS[project], ...lift }, () => (this.project = undefined));
   }
 

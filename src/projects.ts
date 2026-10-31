@@ -3,7 +3,7 @@
  * the whole page (src/project/). The ones that are gone live on as frozen copies on
  * alexramalho.dev's own subdomains, so what's there is up to Alex.
  */
-export type Project = 'jarvis' | 'hippo' | 'askpaper' | 'armin' | 'gnosis' | 'chapim';
+export type Project = 'jarvis' | 'berlin' | 'hippo' | 'askpaper' | 'armin' | 'gnosis' | 'chapim';
 
 export interface ProjectDef {
   url: string;
@@ -16,6 +16,7 @@ export interface ProjectDef {
 
 export const PROJECTS: Record<Project, ProjectDef> = {
   jarvis: { url: 'https://heyjarvis.alexramalho.dev', label: 'heyjarvis.co', date: '2023', note: 'archived' },
+  berlin: { url: 'https://city-explorer.alexramalho.dev', label: 'City Explorer', date: '2022', note: 'runs in your browser' },
   hippo: { url: 'https://hippoai.alexramalho.dev', label: 'hippoai.org', date: '2023', note: 'archived' },
   askpaper: { url: 'https://askpaper.alexramalho.dev', label: 'askpaper.ai', date: '2023', note: 'archived' },
   armin: { url: 'https://chatarmin.com', label: 'chatarmin.com', date: '2025 – 2026', newTab: true },

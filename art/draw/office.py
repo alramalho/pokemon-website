@@ -5,7 +5,9 @@ the wall the chart of one of them. (The boxes of dropped projects in the corner 
 drawn here: they're art/pieces/dropped-projects.png, made by art/pixelize.py from a generated
 image, art/generated/dropped-projects.png, with
 `--size 64x64 --colours 20 --blur 0.15 --contrast 1.35 --colour 0.85 --brightness 1.12 --ink 38`.)"""
-from common import Canvas
+from PIL import Image
+
+from common import GAME, Canvas
 from studio import CANVAS, DARK, LEAF, METAL, PAINT, PINE, ellipse, line, outline_all  # noqa: F401
 
 DESK = ('#b8bcc4', '#d4d8de', '#eceef2', '#f8f9fb')  # a white office desk, lit from the left
@@ -190,6 +192,77 @@ def chart(c: Canvas):
     outline_all(c, 32, 32)
 
 
+def ping_pong(c: Canvas):
+    """4×2: a ping pong table, its net across the middle, two paddles and a ball."""
+    top = ('#1f5a4a', '#2e7a62', '#3e9478')                                # green, dark to light
+    c.rect(top[1], 1, 4, 62, 18)
+    c.hline(top[2], 1, 62, 4)
+    c.rect(top[0], 1, 22, 62, 3)                                           # the front edge
+    for x in range(1, 63):                                                 # white lines round it, and down the middle
+        c.dot('#f4f4f4', x, 5)
+        c.dot('#f4f4f4', x, 20)
+    for y in range(5, 21):
+        c.dot('#f4f4f4', 2, y)
+        c.dot('#f4f4f4', 61, y)
+    c.hline('#e0e8e4', 3, 60, 12)
+    c.rect(METAL[3], 31, 1, 2, 22)                                         # the net, standing up
+    for y in range(2, 22, 2):
+        c.dot(METAL[1], 31, y)
+    c.dot(DARK[1], 31, 0)
+    c.dot(DARK[1], 32, 0)
+    for x in (5, 27, 36, 57):                                              # legs
+        c.rect(DARK[1], x, 25, 2, 6)
+    ellipse(c, '#d84040', 14, 14, 3.2, 2.6)                                # a red paddle…
+    c.rect(PINE[1], 17, 14, 4, 2)
+    ellipse(c, DARK[1], 50, 10, 3.2, 2.6)                                  # …a black one
+    c.rect(PINE[1], 44, 10, 4, 2)
+    c.dot('#ffffff', 40, 16)                                               # the ball
+    c.dot('#ffffff', 41, 16)
+    outline_all(c, 64, 32)
+
+
+def rolling_whiteboard(c: Canvas):
+    """2×3: a whiteboard on wheels, scribbled with a plan, for standing round."""
+    c.rect(METAL[1], 1, 1, 30, 26)                                         # the frame
+    c.rect(CANVAS[2], 2, 2, 28, 23)
+    for bx, by in ((4, 5), (16, 5)):                                       # boxes and an arrow: the plan
+        c.outline('#3c6cd0', bx, by, 9, 6)
+    line(c, '#3c6cd0', 13, 8, 15, 8)
+    line(c, '#d84040', 5, 15, 25, 15)                                      # a timeline, with milestones
+    for x in (8, 15, 22):
+        c.vline('#d84040', x, 13, 17)
+    c.rect('#f8e070', 22, 18, 5, 5)                                        # a sticky note
+    c.hline('#a89040', 23, 25, 20)
+    line(c, '#48a058', 4, 22, 9, 19)                                       # a squiggle going up
+    line(c, '#48a058', 9, 19, 13, 21)
+    line(c, '#48a058', 13, 21, 18, 18)
+    c.hline(METAL[0], 1, 30, 26)                                           # the pen tray
+    for x in (6, 24):                                                      # the stand, and its wheels
+        c.rect(METAL[0], x, 27, 2, 15)
+    c.rect(METAL[0], 3, 41, 26, 2)
+    for x in (3, 13, 18, 28):
+        c.rect(DARK[1], x - 1, 43, 3, 3)
+    outline_all(c, 32, 48)
+
+
+# Emerald's own lounge furniture (from a lobby in public/assets/emerald/interior.png): a pair of
+# orange armchairs, one facing each way, and a round table with a plant. Lifted off the lobby's
+# floor, so they stand on any.
+EMERALD_INTERIOR = GAME / 'public' / 'assets' / 'emerald' / 'interior.png'
+LOBBY_FLOOR = {(240, 176, 152), (208, 168, 120), (200, 152, 120), (176, 136, 88), (192, 80, 48)}
+
+
+def emerald(column, row, width, height):
+    """A piece of Emerald's interior sheet, `width`×`height` tiles from (column, row), without
+    the lobby floor behind it."""
+    def draw(c: Canvas):
+        sheet = Image.open(EMERALD_INTERIOR).convert('RGBA')
+        piece = sheet.crop((column * 16, row * 16, (column + width) * 16, (row + height) * 16))
+        piece.putdata([(0, 0, 0, 0) if p[:3] in LOBBY_FLOOR else p for p in piece.getdata()])
+        c.paste(piece)
+    return draw
+
+
 # (name, width, height in tiles, draw)
 PIECES = [
     ('desk-armin', 3, 2, desk(armin)),
@@ -203,4 +276,9 @@ PIECES = [
     ('desk-gameboy', 3, 2, desk(gameboy)),
     ('desk-berlin', 3, 2, desk(berlin)),
     ('chart', 2, 2, chart),
+    ('ping-pong', 4, 2, ping_pong),
+    ('rolling-whiteboard', 2, 3, rolling_whiteboard),
+    ('armchair-right', 1, 2, emerald(16, 16, 1, 2)),
+    ('armchair-left', 1, 2, emerald(17, 16, 1, 2)),
+    ('lounge-table', 1, 2, emerald(18, 18, 1, 2)),
 ]

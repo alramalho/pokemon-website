@@ -117,6 +117,11 @@ const TILESETS: Record<TilesetName, Record<string, TileDef>> = {
     K: { kind: 'stamp', at: [8, 38], size: [5, 2], solid: true }, // kitchen (stray shelf painted out of the sheet)
     d: { kind: 'stamp', sheet: 'lisbon', at: lisbon('dining').at, size: [6, 6], solid: ['......', '......', '.####.', '.####.', '......', '......'] }, // table and chairs on a square rug (art/interior_lisbon.py)
     M: { kind: 'stamp', at: [10, 32], size: [2, 1], solid: false }, // doormat
+    // Professor Birch's lab, for WORK's projects floor
+    L: { kind: 'tile', at: [3, 32] }, // the lab's tiled floor
+    S: { kind: 'stamp', at: [4, 37], size: [2, 2], solid: true }, // a bookshelf
+    R: { kind: 'stamp', at: [4, 34], size: [2, 2], solid: true }, // a machine with a red dome
+    P: { kind: 'stamp', at: [6, 37], size: [1, 1], solid: true }, // a potted plant
     o: { kind: 'stretch', sheet: 'lisbon', at: lisbon('arraiolos').at }, // an Arraiolos rug
     // The studio's floor, with things on it
     '1': { kind: 'tile', sheet: 'lisbon', at: lisbon('floor-splat').at }, // splashes of paint
