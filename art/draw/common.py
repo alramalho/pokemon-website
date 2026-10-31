@@ -42,6 +42,8 @@ C = {
     'granite0': '#7a6c68', 'granite1': '#a4948c', 'granite2': '#c6b8ae', 'granite3': '#ddd2c8',
     'cedar0': '#17302b', 'cedar1': '#23463d', 'cedar2': '#335f50', 'cedar3': '#4f8068',
     'soil0': '#4a3426', 'soil1': '#654834',
+    'char0': '#121015', 'char1': '#1d1a21', 'char2': '#29252e', 'char3': '#3d3844', 'char4': '#5a5464',  # charred wood
+    'sugi0': '#7a4a2a', 'sugi1': '#a8703f', 'sugi2': '#d09a60', 'sugi3': '#ecc088',  # fresh cedar
 }
 
 
@@ -76,6 +78,7 @@ WOOD = {  # doors and shutters: dark, mid, light
     'red': ('#582828', '#784040', '#985858'),
     'blue': ('#283868', '#384c88', '#5068a8'),
     'brown': ('#4a3020', '#6a4630', '#8a6040'),
+    'sugi': ('#7a4a2a', '#a8703f', '#d09a60'),  # bare cedar, against charred boards
 }
 
 
@@ -130,13 +133,15 @@ def roof_courses(c: Canvas, x0: int, x1: int, y0: int, courses: int, height: int
             c.dot('roof1' if k in (1, 2, 3) else 'roof0', x, top + height - 1)  # tile ends overlap the course below
 
 
-def window(c: Canvas, x: int, y: int, w: int, h: int, bars: bool = False, sash: str = 'lime1'):
-    """A limestone-framed window: outline, frame, glass with a centre divider
-    (painted `sash` colour, e.g. the dark green of Lisbon window frames)."""
+def window(c: Canvas, x: int, y: int, w: int, h: int, bars: bool = False, sash: str = 'lime1',
+           frame: tuple = ('lime0', 'lime1')):
+    """A limestone-framed window (or framed in `frame`, light and shade): outline, frame, glass
+    with a centre divider (painted `sash` colour, e.g. the dark green of Lisbon window frames)."""
+    light, shade = frame
     c.outline('line', x, y, w, h)
-    c.rect('lime0', x + 1, y + 1, w - 2, h - 2)
-    c.vline('lime1', x + w - 2, y + 1, y + h - 2)  # shaded right side of the frame
-    c.hline('lime1', x + 1, x + w - 2, y + h - 2)
+    c.rect(light, x + 1, y + 1, w - 2, h - 2)
+    c.vline(shade, x + w - 2, y + 1, y + h - 2)  # shaded right side of the frame
+    c.hline(shade, x + 1, x + w - 2, y + h - 2)
     gx0, gy0, gx1, gy1 = x + 3, y + 3, x + w - 4, y + h - 4
     c.rect('glass1', gx0, gy0, gx1 - gx0 + 1, gy1 - gy0 + 1)
     c.hline('glass0', gx0, gx1, gy0)  # shadow under the lintel

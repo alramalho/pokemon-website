@@ -132,7 +132,7 @@ export const MAPS: Record<MapId, GameMap> = {
   // convent's garden. The café sits by the
   // church. The walled garden with the gazebo, the plane trees and the sueca table is on the
   // left of the square, with a narrow lane of parked cars beyond its wall; the square is open
-  // in front of the Mosteiro, and opens onto the street between home and the houses by work.
+  // in front of the Mosteiro, and opens onto the street by home and, next door, the black WORK.
   // Arts and the Câmara face the Memorial in their little plaza, bottom left; home and work open onto the street,
   // which carries on past both edges of the map.
   largo: {
@@ -166,15 +166,15 @@ export const MAPS: Record<MapId, GameMap> = {
       'rhrrrsssooocc=##=y========y==============pppppw::::',
       'RRRRRAAAAdddd=##=y========y==============pppppw::::',
       'rrrrrAAAAdddd=##=y========y==============pppppw:::*',
-      'rrrrrAAAAdddd=##=y==============aaaddddoooWWWWccsss',
-      'KKKKKAAAAdddd=##=y========y=====aaaddddoooWWWWccsss',
-      'KKKKKAAAAdddd=##=yyy==yyy=y=====aaaddddoooWWWWccsss',
-      'KKKKK=========##================aaaddddoooWWWWccsss',
-      'KKKKK=========##=HHHooosss======aaaddddoooWWWWccsss',
-      'KKKKK=========##=HHHooosss=========================',
-      'KKKKK=========##=HHHooosss=========================',
-      'KKKKK=========##=HHHooosss=========================',
-      '==============##=HHHooosss=========================',
+      'rrrrrAAAAdddd=##=y==============aaaddddooovvllccsss',
+      'KKKKKAAAAdddd=##=y========y=====aaaddddooovvllccsss',
+      'KKKKKAAAAdddd=##=yyy==yyy=y=====aaaddddooovvllccsss',
+      'KKKKK=========##================aaaddddooovvllccsss',
+      'KKKKK=========##=HHHoooWWW======aaaddddooovvllccsss',
+      'KKKKK=========##=HHHoooWWW=========================',
+      'KKKKK=========##=HHHoooWWW=========================',
+      'KKKKK=========##=HHHoooWWW=========================',
+      '==============##=HHHoooWWW=========================',
       '###################################################',
       '###################################################',
       '===================================================',
@@ -187,7 +187,7 @@ export const MAPS: Record<MapId, GameMap> = {
     warps: [
       { x: 18, y: 34, to: 'living', toX: 6, toY: 7, facing: 'up' },
       { x: 6, y: 28, to: 'studio', toX: 7, toY: 8, facing: 'up' },
-      { x: 43, y: 30, to: 'work', toX: 7, toY: 8, facing: 'up' },
+      { x: 24, y: 34, to: 'work', toX: 7, toY: 8, facing: 'up' },
       // The convent's garden, once the grandma has opened its gate.
       { x: 46, y: 21, to: 'garden', toX: 1, toY: 13, facing: 'right', flag: 'garden-open' },
       { x: 46, y: 22, to: 'garden', toX: 1, toY: 14, facing: 'right', flag: 'garden-open' },
@@ -317,7 +317,11 @@ export const MAPS: Record<MapId, GameMap> = {
       gazebo: ['The gazebo. On summer evenings there is music here.'],
       plane: ['A plane tree, its bark peeling in pale patches.'],
       bench: ['A bench in the shade. A good spot to watch the square.'],
-      'car-surf': ['A blue car with a surfboard strapped to the roof.', 'There is still sand on the mats.'],
+      'car-surf': [
+        "A 2001 OPEL CORSA, a surfboard strapped to its roof. Alex's first car.",
+        'He used to drive it to the beach to go surfing.',
+        'There is still sand on the mats.',
+      ],
       'car-silver-green': ['A green car with a dent in the door. Nobody knows whose.'],
       'car-punto-cream': ['A cream-coloured car with a crocheted cushion on the back seat.'],
       'car-punto': ['A silver car. There is a newspaper on the dashboard from last week.'],
@@ -513,8 +517,8 @@ export const MAPS: Record<MapId, GameMap> = {
       '_______MM______',
     ],
     warps: [
-      { x: 7, y: 9, to: 'largo', toX: 43, toY: 31, facing: 'down' },
-      { x: 8, y: 9, to: 'largo', toX: 43, toY: 31, facing: 'down' },
+      { x: 7, y: 9, to: 'largo', toX: 24, toY: 35, facing: 'down' },
+      { x: 8, y: 9, to: 'largo', toX: 24, toY: 35, facing: 'down' },
       ...[2, 3, 4].map((x) => ({ x, y: 1, to: 'work-2f' as const, toX: 3, toY: 2, facing: 'down' as const })),
     ],
     talk: [],

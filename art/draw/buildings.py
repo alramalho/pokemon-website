@@ -8,9 +8,13 @@ from common import AZULEJO, PLASTER, TILE, TRIM, WOOD, Canvas, roof_courses, win
 #   ground: 'door', 'shop' (awning, shop window and door) or 'windows'
 #   trim:   painted pilasters and bands (like the cream-and-orange houses of Odivelas)
 #   sash:   painted window frames
+#   frame:  what frames the windows and door, and runs along the cornice, if not limestone
+#   roof:   'black' for a roof of black tiles instead of terracotta
 BUILDINGS = {
     'home':       dict(w=3, h=5, wall=('plaster', 'yellow'), trim='white', upper='shutters', ground='door', door=1, wood='green', sash='green', chimney='left'),
-    'work':       dict(w=4, h=5, wall=('plaster', 'cream'), trim='orange', upper='long', ground='door', door=1, wood='green', sash='green'),
+    # WORK is the odd one out on purpose: charred cedar boards (shou sugi ban), black, with bare
+    # cedar shutters, frames and door. Not very Lisbon, but it's what you should look at first.
+    'work':       dict(w=3, h=5, wall=('charred',), upper='shutters', ground='door', door=1, wood='sugi', sash='sugi', frame='cedar', roof='black'),
     'arts':       dict(w=4, h=5, wall=('plaster', 'ochre'), trim='white', upper='each', ground='door', door=1, wood='brown', dormer=True),
     'camara':     dict(w=5, h=7, wall=('plaster', 'white'), trim='ochre', upper='long', ground='door', door=2, wood='brown', sash='green', civic=True),
     'cafe':       dict(w=6, h=5, wall=('plaster', 'cream'), trim='orange', upper='each', ground='shop', door=3, wood='brown', awning=('#c83838', '#f8f4e8')),
@@ -47,9 +51,30 @@ def balcony(c: Canvas, x0: int, x1: int, top: int):
     c.hline('line', x0 - 1, x1 + 1, top + 8)
 
 
+def charred(c: Canvas, x0: int, y0: int, x1: int, y1: int):
+    """Charred cedar boards, standing on end: a dark seam between boards 4px wide, and across
+    each board the cracks of burnt wood, like alligator skin, catching a little light."""
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            board, i = divmod(x - x0, 4)
+            if i == 3:
+                colour = 'char0'  # the seam
+            elif (y + board * 3) % 4 == 0:
+                colour = 'char0' if i != 1 or (y + board) % 3 else 'char1'  # a crack across the board
+            elif (y + board * 3) % 4 == 1 and i == 1:
+                colour = 'char3' if (x * 5 + y * 3) % 7 else 'char4'  # the scale's raised edge, shining
+            else:
+                colour = 'char2' if i == 0 else 'char1'
+            c.dot(colour, x, y)
+    c.hline('char0', x0, x1, y0)
+
+
 def wall(c: Canvas, spec: tuple, x0: int, y0: int, x1: int, y1: int):
-    """Fill the facade with azulejos (in one of four patterns) or lime-washed plaster."""
-    if spec[0] == 'azulejo':
+    """Fill the facade with azulejos (in one of four patterns), lime-washed plaster, or charred
+    boards."""
+    if spec[0] == 'charred':
+        charred(c, x0, y0, x1, y1)
+    elif spec[0] == 'azulejo':
         white, light, mid, dark = AZULEJO[spec[1]]
         pattern = spec[2]
         for y in range(y0, y1 + 1):
@@ -84,25 +109,28 @@ def wall(c: Canvas, spec: tuple, x0: int, y0: int, x1: int, y1: int):
 def wall_shadow(c: Canvas, spec: tuple, x0: int, x1: int, y: int):
     """Darken one row of wall, e.g. under a balcony slab."""
     for x in range(x0, x1 + 1):
-        if spec[0] == 'azulejo':
+        if spec[0] == 'charred':
+            c.dot('char0', x, y)
+        elif spec[0] == 'azulejo':
             _, _, mid, dark = AZULEJO[spec[1]]
             c.dot(dark if x % 4 == 1 else mid, x, y)
         else:
             c.dot(PLASTER[spec[1]][0], x, y)
 
 
-def door(c: Canvas, cx: int, top: int, bottom: int, wood: tuple):
-    """A door 14px wide centred on cx: limestone frame, transom window, two panelled leaves."""
+def door(c: Canvas, cx: int, top: int, bottom: int, wood: tuple, frame: tuple = ('lime0', 'lime1')):
+    """A door 14px wide centred on cx: limestone frame (or `frame`), transom window, two
+    panelled leaves."""
     dark, mid, light = wood
     x = cx - 7
     c.outline('line', x, top, 14, bottom - top + 1)
-    c.rect('lime0', x + 1, top + 1, 12, bottom - top)
-    c.vline('lime1', x + 12, top + 1, bottom)
+    c.rect(frame[0], x + 1, top + 1, 12, bottom - top)
+    c.vline(frame[1], x + 12, top + 1, bottom)
     c.outline('line', x + 2, top + 3, 10, 5)
     c.rect('glass1', x + 3, top + 4, 8, 3)
     c.dot('glass2', x + 3, top + 4)
     for bx in (x + 5, x + 8):
-        c.vline('lime0', bx, top + 4, top + 6)
+        c.vline(frame[0], bx, top + 4, top + 6)
     leaf_top = top + 8
     c.outline('line', x + 2, leaf_top, 10, bottom - leaf_top + 1)
     c.rect(mid, x + 3, leaf_top + 1, 8, bottom - leaf_top)
@@ -118,9 +146,20 @@ def door(c: Canvas, cx: int, top: int, bottom: int, wood: tuple):
     c.dot('gold', x + 8, leaf_top + panel + 1)
 
 
+FRAMES = {  # light and shade; the cornice's three courses; the band between floors; window sills
+    'lime': (('lime0', 'lime1'), ('lime0', 'lime1', 'lime2'), ('lime0', 'lime2'), ('lime0', 'lime2')),
+    'cedar': (('sugi2', 'sugi1'), ('char3', 'char2', 'char1'), ('char3', 'char0'), ('sugi2', 'sugi0')),  # and charred wood
+}
+BLACK_ROOF = {'roof0': 'char0', 'roof1': 'char1', 'roof2': 'char2', 'roof3': 'char3', 'roof4': 'char4'}
+
+
 def building(c: Canvas, spec: dict):
     W, H = spec['w'] * TILE, spec['h'] * TILE
     wood = WOOD[spec['wood']]
+    frame, cornice, band, sill = FRAMES[spec.get('frame', 'lime')]
+    if spec.get('roof') == 'black':  # the same tiles, in black: draw them through a translation
+        dot = c.dot
+        c.dot = lambda colour, x, y: dot(BLACK_ROOF.get(colour, colour), x, y) if y < 19 else dot(colour, x, y)
 
     # Roof and chimney.
     c.hline('line', 1, W - 2, 0)
@@ -150,10 +189,12 @@ def building(c: Canvas, spec: dict):
         c.hline('roof0', dx - 1, dx + 12, 6)
 
     # Cornice between roof and facade.
+    if spec.get('roof') == 'black':
+        del c.dot  # back to the Canvas's own
     c.hline('line', 0, W - 1, 19)
-    c.hline('lime0', 0, W - 1, 20)
-    c.hline('lime1', 0, W - 1, 21)
-    c.hline('lime2', 0, W - 1, 22)
+    c.hline(cornice[0], 0, W - 1, 20)
+    c.hline(cornice[1], 0, W - 1, 21)
+    c.hline(cornice[2], 0, W - 1, 22)
     c.hline('line', 0, W - 1, 23)
 
     wall(c, spec['wall'], 1, 24, W - 2, H - 2)
@@ -176,18 +217,18 @@ def building(c: Canvas, spec: dict):
         top = 24 + f * 28
         for cxw in centres:
             if spec['upper'] == 'shutters':
-                window(c, cxw - 5, top + 3, 11, 18, sash=sash)
+                window(c, cxw - 5, top + 3, 11, 18, sash=sash, frame=frame)
                 shutters(c, cxw - 5, top + 3, 11, 18, wood)
             else:
-                window(c, cxw - 6, top + 2, 13, 20, sash=sash)
+                window(c, cxw - 6, top + 2, 13, 20, sash=sash, frame=frame)
                 if spec['upper'] == 'each':
                     balcony(c, cxw - 7, cxw + 7, top + 14)
                     wall_shadow(c, spec['wall'], cxw - 8, cxw + 8, top + 23)
         if spec['upper'] == 'long':
             balcony(c, 3, W - 4, top + 14)
             wall_shadow(c, spec['wall'], 2, W - 3, top + 23)
-        c.hline(trim[2] if trim else 'lime0', 1, W - 2, top + 26)  # band between floors
-        c.hline(trim[0] if trim else 'lime2', 1, W - 2, top + 27)
+        c.hline(trim[2] if trim else band[0], 1, W - 2, top + 26)  # band between floors
+        c.hline(trim[0] if trim else band[1], 1, W - 2, top + 27)
 
     # Ground floor.
     bottom = H - 1
@@ -221,12 +262,12 @@ def building(c: Canvas, spec: dict):
         for t in range(spec['w']):
             centre = t * TILE + 8
             if spec['ground'] == 'door' and t == door_tile:
-                door(c, centre, ground_top + 2, bottom, wood)
+                door(c, centre, ground_top + 2, bottom, wood, frame)
                 plinth_gaps.append((centre - 7, centre + 6))
             else:
-                window(c, centre - 4, ground_top + 3, 9, 15, bars=not spec.get('sash'), sash=sash)
-                c.hline('lime0', centre - 5, centre + 5, ground_top + 18)
-                c.hline('lime2', centre - 5, centre + 5, ground_top + 19)
+                window(c, centre - 4, ground_top + 3, 9, 15, bars=not spec.get('sash'), sash=sash, frame=frame)
+                c.hline(sill[0], centre - 5, centre + 5, ground_top + 18)
+                c.hline(sill[1], centre - 5, centre + 5, ground_top + 19)
 
     # Base along the bottom, broken by any door: a painted band, or stone with joints.
     for x in range(1, W - 1):
