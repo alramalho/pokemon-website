@@ -183,7 +183,8 @@ export function openProject(options: ProjectOptions): OpenProject {
 /** The pieces: a dimmed page, the screen (the site, its pixel picture over it; its back), and the pill. */
 function build(options: ProjectOptions) {
   const root = document.createElement('div');
-  root.style.cssText = 'position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden;perspective:1400px;';
+  // touch-action: the Game Boy page allows no gestures at all (no zooming), but the site has to scroll.
+  root.style.cssText = 'position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden;perspective:1400px;touch-action:auto;';
   const style = document.createElement('style');
   // The pill is Emerald's own text box (see the game's Dialogue.ts), in its font, two pixels to
   // each of the game's (one and a half on a phone).
@@ -212,16 +213,16 @@ function build(options: ProjectOptions) {
   scrim.style.cssText = 'position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 50% 45%, rgba(30,28,48,.55), rgba(6,6,12,.92));';
 
   const screen = document.createElement('div');
-  screen.style.cssText = `position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;
+  screen.style.cssText = `position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;touch-action:auto;
     will-change:transform;box-shadow:0 18px 60px rgba(0,0,0,.45);`;
-  const face = 'position:absolute;inset:0;border-radius:inherit;overflow:hidden;';
+  const face = 'position:absolute;inset:0;border-radius:inherit;overflow:hidden;touch-action:auto;';
   const front = document.createElement('div');
   front.style.cssText = face + 'background:#1b1c20;';
   const site = document.createElement('iframe');
   site.title = options.label;
   site.allow = 'clipboard-write; fullscreen; autoplay';
   site.referrerPolicy = 'strict-origin-when-cross-origin';
-  site.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden;background:#fff;';
+  site.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden;background:#fff;touch-action:auto;';
   const pixels = document.createElement('img');
   pixels.src = options.mini;
   pixels.alt = '';
