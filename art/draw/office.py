@@ -152,6 +152,27 @@ def gameboy(c: Canvas, x, y, w, h):
     c.dot('#c0405a', x + 10, y + 8)
 
 
+def berlin(c: Canvas, x, y, w, h):
+    """The Berlin building identifier: Berlin's TV tower against the sky, in a camera's corners."""
+    c.rect('#78b8e8', x, y, w, h)
+    c.rect('#a8d4f4', x, y, w, 3)
+    c.rect('#5a8a50', x, y + h - 2, w, 2)                                  # the trees of the Tiergarten
+    c.vline('#c8ccd4', x + 9, y + 2, y + h - 2)                            # the tower
+    c.vline('#9aa0aa', x + 10, y + 4, y + h - 2)
+    c.hline('#e4e8ee', x + 9, x + 10, y + 3)                               # its ball
+    c.hline('#e4e8ee', x + 8, x + 10, y + 4)
+    c.hline('#e4e8ee', x + 8, x + 10, y + 5)
+    c.dot('#a8aeb8', x + 11, y + 4)
+    c.dot('#a8aeb8', x + 11, y + 5)
+    c.hline('#a8aeb8', x + 9, x + 10, y + 6)
+    c.dot('#e04848', x + 9, y + 0)                                         # the antenna's tip
+    c.dot('#f4f4f4', x + 9, y + 1)
+    for cx, cy, dx, dy in ((x + 1, y + 1, 1, 1), (x + w - 2, y + 1, -1, 1), (x + 1, y + h - 4, 1, -1), (x + w - 2, y + h - 4, -1, -1)):
+        c.dot('#f8f8f8', cx, cy)                                           # a viewfinder's corners
+        c.dot('#f8f8f8', cx + dx, cy)
+        c.dot('#f8f8f8', cx, cy + dy)
+
+
 def chart(c: Canvas):
     """2×2 on the wall: a chart that climbs, flattens, and stops at a red cross."""
     c.rect(METAL[2], 1, 3, 30, 22)
@@ -180,5 +201,6 @@ PIECES = [
     ('water-cooler', 1, 2, water_cooler),
     ('desk-jarvis', 3, 2, desk(jarvis)),
     ('desk-gameboy', 3, 2, desk(gameboy)),
+    ('desk-berlin', 3, 2, desk(berlin)),
     ('chart', 2, 2, chart),
 ]

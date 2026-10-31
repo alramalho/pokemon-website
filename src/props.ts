@@ -77,6 +77,7 @@ export const PROPS = {
   // Upstairs: a desk per project, and the wall.
   'desk-jarvis': { feet: ['###', '###'] },
   'desk-gameboy': { feet: ['###', '###'] },
+  'desk-berlin': { feet: ['###', '###'] },
   chart: { feet: ['..', '##'] },
   'dropped-projects': { feet: ['....', '.##.', '####', '####'] }, // boxes of every dropped project
   'book-pile': { feet: ['#'] },

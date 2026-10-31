@@ -612,11 +612,11 @@ export const MAPS: Record<MapId, GameMap> = {
         ],
       },
       {
-        x: 8, y: 4, sprite: 'desk-gameboy', project: 'gameboy',
+        x: 8, y: 4, sprite: 'desk-berlin',
         lines: [
-          'ALEXRAMALHO.DEV (2026).',
-          "This website, as a game: Alex's corner of Odivelas, in the style of POKéMON EMERALD.",
-          "You're playing it.",
+          'BERLIN BUILDING IDENTIFIER (2022).',
+          "Alex's first AI project that really worked: show it a photo of a building in Berlin, and it tells you which one it is.",
+          'He took the photos himself, cycling all over Berlin in every kind of light, then stretched them by warping and bending them.',
         ],
       },
       { x: 3, y: 6, sprite: 'office-chair' },
