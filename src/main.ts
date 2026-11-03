@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
 import { EMBEDDED } from './controls';
 import { BagScene } from './BagScene';
+import { BikeIntroScene } from './BikeIntroScene';
 import { IntroScene } from './IntroScene';
 import { SuecaScene } from './SuecaScene';
+import { TitleScene } from './TitleScene';
 import { WorldScene } from './WorldScene';
 
 // The game draws at the GBA's native 240×160 and is scaled up by a whole
@@ -32,7 +34,9 @@ const game = new Phaser.Game({
   pixelArt: true,
   backgroundColor: '#101018',
   scale: { mode: Phaser.Scale.NONE, autoCenter: Phaser.Scale.CENTER_BOTH, zoom: zoomToFit() },
-  scene: [IntroScene, WorldScene, SuecaScene, BagScene], // the first one starts
+  // The first one starts. BikeIntroScene isn't shown on its own: it's how the intro video's bike ride
+  // was drawn.
+  scene: [TitleScene, IntroScene, WorldScene, SuecaScene, BagScene, BikeIntroScene],
 });
 
 window.addEventListener('resize', () => game.scale.setZoom(zoomToFit()));
