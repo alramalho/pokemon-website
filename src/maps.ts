@@ -122,7 +122,7 @@ export const MAPS: Record<MapId, GameMap> = {
     npcs: [
       {
         x: 9, y: 5, facing: 'left', sprite: 'mom',
-        lines: ["MOM: Oh, you're up! It's a lovely day.", 'MOM: Why not take a walk down to the lake?'],
+        lines: ["MOM: Oh, you're up! It's a lovely day.", 'MOM: Are you going back to that black building again?'],
       },
     ],
     look: {
