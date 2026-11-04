@@ -30,6 +30,7 @@ export class TitleScene extends Phaser.Scene {
   private shown = false; // the video has started showing
   private waiting = true; // the video is waiting for more of itself (and so is the music)
   private placed = '';
+  private refused?: Phaser.GameObjects.Text; // asking for a tap, the video having been refused
   private loader?: { text: Phaser.GameObjects.Text; bar: Phaser.GameObjects.Graphics; shown: number };
 
   constructor() {
@@ -47,21 +48,39 @@ export class TitleScene extends Phaser.Scene {
     this.waiting = true;
     this.placed = '';
     this.loader = undefined;
+    this.refused = undefined;
     this.cameras.main.setBackgroundColor('#000000');
 
     const video = this.video = document.createElement('video');
     Object.assign(video, { src: 'assets/intro/intro.mp4', muted: true, playsInline: true, preload: 'auto' });
     Object.assign(video.style, { position: 'fixed', pointerEvents: 'none', opacity: '0', transition: 'opacity 0.6s' });
     document.body.appendChild(video);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => video.remove());
+
+    // Some phones (Chrome on an iPhone, any iPhone in Low Power Mode) only start a video from a
+    // tap or key press on this page. So every one starts it, and stops it again while the question
+    // is up: by the time it's answered, it's allowed to play. If it never was (inside the Game
+    // Boy, taps land on its buttons, not on here), the player is asked to tap the screen.
+    const fromTap = () => {
+      if (this.state === 'leaving' || (this.state === 'playing' && !this.refused)) return;
+      video.play().then(() => {
+        if (this.state === 'asking') video.pause();
+        else this.allowed();
+      }, () => {});
+    };
+    const taps = ['touchend', 'pointerup', 'click', 'keydown'];
+    for (const tap of taps) window.addEventListener(tap, fromTap, true);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      video.remove();
+      for (const tap of taps) window.removeEventListener(tap, fromTap, true);
+    });
 
     this.dialogue = new Dialogue(this);
     this.time.delayedCall(300, () => this.dialogue.ask(['Play with sound?'], ['YES', 'NO'], (choice) => {
       allowMusic(choice === 0);
       this.state = 'playing';
       this.loader = this.makeLoader();
-      // A browser that won't play it (an iPhone in Low Power Mode, say) skips the intro.
-      video.play().catch(() => this.leave());
+      video.currentTime = 0;
+      video.play().catch(() => this.refuse());
     }));
   }
 
@@ -94,6 +113,7 @@ export class TitleScene extends Phaser.Scene {
       if (waiting) stopMusic(0);
       else playMusic(this.t);
     }
+    if (this.refused && pressed.has('b')) return this.leave();
     if (!this.shown) return this.showLoading(waiting);
 
     if (pressed.has('a') || pressed.has('start')) {
@@ -141,6 +161,19 @@ export class TitleScene extends Phaser.Scene {
       this.shown = true;
       video.style.opacity = '1';
     }
+  }
+
+  /** The video wasn't allowed to start: ask for a tap on the screen, which is (B skips it). */
+  private refuse() {
+    if (this.state !== 'playing' || this.refused) return;
+    this.refused = this.add.text(120, 102, 'Tap the screen to watch\nor press B to skip', {
+      ...TEXT_STYLE, color: '#f8f8f8', align: 'center', shadow: { offsetX: 1, offsetY: 1, color: '#505058', fill: true },
+    }).setOrigin(0.5, 0);
+  }
+
+  private allowed() {
+    this.refused?.destroy();
+    this.refused = undefined;
   }
 
   /** Lay the video exactly over the canvas, however it's been scaled. */
