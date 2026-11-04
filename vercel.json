@@ -5,6 +5,10 @@
       "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }]
     },
     {
+      "source": "/sound.js",
+      "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }]
+    },
+    {
       "source": "/project.js",
       "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }]
     },
