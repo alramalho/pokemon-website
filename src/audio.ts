@@ -91,11 +91,12 @@ export function playMusic(src: string, at: number) {
   track.play().catch(() => {});
 }
 
-/** Fade the music out over `ms`. */
+/** Fade the music out over `ms` (0: just pause it). */
 export function stopMusic(ms: number) {
   const track = music;
   if (!track) return;
   cancelAnimationFrame(musicFade);
+  if (ms <= 0) return track.pause();
   const from = track.volume, start = performance.now();
   const step = () => {
     const k = Math.min(1, (performance.now() - start) / ms);

@@ -9,7 +9,6 @@ const TITLE = 3242 / 59.7275; // the logo, after Rayquaza's flash
 const BG = 3670 / 59.7275; // the title screen proper, with PRESS START
 const VIDEO_END = 4267 / 59.7275; // the video's last frame; its title screen loops from BG
 const CYCLE = 152.6; // the music's end: then the intro starts over, as on the GBA
-const LEAD = 20; // seconds of video to have before starting, so it stays ahead of the music
 
 /**
  * The first thing the game shows: a Pokémon-style "Play with sound?", then our version of
@@ -17,15 +16,19 @@ const LEAD = 20; // seconds of video to have before starting, so it stays ahead 
  * pret/pokeemerald, with Alex's bike ride from BikeIntroScene and his title screen). Any
  * press skips ahead to the title, and at the title START or A goes on to the welcome.
  *
- * The video is a plain <video> laid over the canvas: the music (music.ts) keeps the time and the
- * picture follows it.
+ * The video is a plain <video> laid over the canvas, and it keeps the time: the music (music.ts)
+ * pauses whenever the video is waiting for more of itself, and carries on from where the video is.
+ * (iPhones fetch none of a video before it's played, so it plays as soon as the question's
+ * answered, under NOW LOADING until its first frames arrive.) Past the video's end, its title
+ * screen goes round again while the music plays on.
  */
 export class TitleScene extends Phaser.Scene {
   private dialogue!: Dialogue;
   private video!: HTMLVideoElement;
-  private playing = false;
-  private leaving = false;
-  private started = 0; // performance.now() at the video's 0s
+  private state: 'asking' | 'playing' | 'leaving' = 'asking';
+  private t = 0; // where the intro is, in seconds: the video's time, then on through its title screen
+  private shown = false; // the video has started showing
+  private waiting = true; // the video is waiting for more of itself (and so is the music)
   private placed = '';
   private loader?: { text: Phaser.GameObjects.Text; bar: Phaser.GameObjects.Graphics; shown: number };
 
@@ -38,13 +41,14 @@ export class TitleScene extends Phaser.Scene {
       this.scene.start('intro');
       return;
     }
-    this.playing = false;
-    this.leaving = false;
+    this.state = 'asking';
+    this.t = 0;
+    this.shown = false;
+    this.waiting = true;
     this.placed = '';
     this.loader = undefined;
     this.cameras.main.setBackgroundColor('#000000');
 
-    // Start loading the video while the question is up.
     const video = this.video = document.createElement('video');
     Object.assign(video, { src: 'assets/intro/intro.mp4', muted: true, playsInline: true, preload: 'auto' });
     Object.assign(video.style, { position: 'fixed', pointerEvents: 'none', opacity: '0', transition: 'opacity 0.6s' });
@@ -54,30 +58,60 @@ export class TitleScene extends Phaser.Scene {
     this.dialogue = new Dialogue(this);
     this.time.delayedCall(300, () => this.dialogue.ask(['Play with sound?'], ['YES', 'NO'], (choice) => {
       allowMusic(choice === 0);
+      this.state = 'playing';
       this.loader = this.makeLoader();
+      // A browser that won't play it (an iPhone in Low Power Mode, say) skips the intro.
+      video.play().catch(() => this.leave());
     }));
   }
 
-  update() {
+  update(_time: number, delta: number) {
     const pressed = takePresses();
-    if (this.loader) return this.waitForVideo();
-    if (!this.playing) {
+    if (this.state === 'asking') {
       if (this.dialogue.isOpen) this.dialogue.input(pressed);
       return;
     }
-    if (this.leaving) return;
-    let t = (performance.now() - this.started) / 1000;
-    if (t >= CYCLE) this.seek(t = 0);
-    if (pressed.has('a') || pressed.has('start')) {
-      if (t < TITLE) this.seek(t = TITLE);
-      else if (t < BG) this.seek(t = BG);
-      else return this.leave();
-    }
-
-    // Keep the picture with the music; past the video's end, go round its title screen again.
-    const at = t < VIDEO_END ? t : BG + (t - BG) % (VIDEO_END - BG);
-    if (this.video.readyState >= 3 && Math.abs(this.video.currentTime - at) > 0.3) this.video.currentTime = at;
+    if (this.state === 'leaving') return;
+    const video = this.video;
     this.place();
+
+    // Until the video's end it keeps the time; past it, its title screen goes round again.
+    const looping = this.t >= VIDEO_END - 0.1;
+    if (!looping) this.t = video.currentTime;
+    else {
+      this.t += delta / 1000;
+      if (video.ended || video.currentTime >= VIDEO_END - 0.1) {
+        video.currentTime = BG;
+        video.play().catch(() => {});
+      }
+    }
+    if (this.t >= CYCLE) this.jump(0);
+
+    // The music waits whenever the video does (not while its title screen goes round).
+    const waiting = !looping && (video.readyState < 3 || video.paused || video.seeking);
+    if (waiting !== this.waiting) {
+      this.waiting = waiting;
+      if (waiting) stopMusic(0);
+      else playMusic(this.t);
+    }
+    if (!this.shown) return this.showLoading(waiting);
+
+    if (pressed.has('a') || pressed.has('start')) {
+      if (this.t < TITLE) this.jump(TITLE);
+      else if (this.t < BG) this.jump(BG);
+      else this.leave();
+    }
+  }
+
+  /** Go to `at` seconds in: the video seeks, and the music follows once it has. */
+  private jump(at: number) {
+    this.t = at;
+    this.video.currentTime = at;
+    this.video.play().catch(() => {});
+    if (!this.waiting) {
+      this.waiting = true;
+      stopMusic(0);
+    }
   }
 
   /** NOW LOADING, over an HP-bar of how much of the video has arrived. */
@@ -88,42 +122,25 @@ export class TitleScene extends Phaser.Scene {
     return { text, bar, shown: 0 };
   }
 
-  /**
-   * Wait for the video until enough has arrived to stay ahead of the music (the first LEAD
-   * seconds, or all of it if the browser says it can play through), filling the bar as it comes.
-   */
-  private waitForVideo() {
+  /** Fill the bar as the video's first seconds arrive, and hand over to it once it plays. */
+  private showLoading(waiting: boolean) {
     const loader = this.loader!;
     const video = this.video;
-    const need = Math.min(LEAD, video.duration || LEAD);
     const got = video.buffered.length ? video.buffered.end(0) : 0;
-    const ready = video.readyState >= 4 || (video.readyState >= 3 && got >= need);
-    loader.shown += (Math.min(1, ready ? 1 : got / need) - loader.shown) * 0.2; // ease towards it
+    loader.shown += (Math.min(1, waiting ? got / 3 : 1) - loader.shown) * 0.2; // ease towards it
     const { bar } = loader;
     bar.clear();
     bar.fillStyle(0x383850).fillRect(70, 88, 100, 7);
     bar.fillStyle(0x505058).fillRect(71, 89, 98, 5);
     bar.fillStyle(0x70f8a8).fillRect(71, 89, Math.round(98 * loader.shown), 5);
     bar.fillStyle(0x58d080).fillRect(71, 92, Math.round(98 * loader.shown), 2);
-    if (ready && loader.shown > 0.97) {
+    if (!waiting && loader.shown > 0.97) {
       loader.text.destroy();
       bar.destroy();
       this.loader = undefined;
-      this.begin();
+      this.shown = true;
+      video.style.opacity = '1';
     }
-  }
-
-  private begin() {
-    this.playing = true;
-    this.video.style.opacity = '1';
-    this.video.play().catch(() => {});
-    this.seek(0);
-  }
-
-  private seek(at: number) {
-    this.started = performance.now() - at * 1000;
-    this.video.currentTime = at;
-    playMusic(at);
   }
 
   /** Lay the video exactly over the canvas, however it's been scaled. */
@@ -136,7 +153,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private leave() {
-    this.leaving = true;
+    this.state = 'leaving';
     stopMusic(600);
     this.video.style.opacity = '0';
     this.time.delayedCall(700, () => this.scene.start('intro'));
