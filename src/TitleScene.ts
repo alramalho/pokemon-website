@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { takePresses } from './controls';
 import { Dialogue, TEXT_STYLE } from './Dialogue';
+import { introVideo, type Video } from './introVideo';
 import { allowMusic, playMusic, stopMusic } from './music';
 import { DEV_START } from './WorldScene';
 
@@ -16,21 +17,22 @@ const CYCLE = 152.6; // the music's end: then the intro starts over, as on the G
  * pret/pokeemerald, with Alex's bike ride from BikeIntroScene and his title screen). Any
  * press skips ahead to the title, and at the title START or A goes on to the welcome.
  *
- * The video is a plain <video> laid over the canvas, and it keeps the time: the music (music.ts)
- * pauses whenever the video is waiting for more of itself, and carries on from where the video is.
- * (iPhones fetch none of a video before it's played, so it plays as soon as the question's
- * answered, under NOW LOADING until its first frames arrive.) Past the video's end, its title
- * screen goes round again while the music plays on.
+ * The video is a <video> laid over the canvas (introVideo.ts: inside the Game Boy, on the page
+ * around the game, where the taps are), and it keeps the time: the music (music.ts) pauses
+ * whenever the video is waiting for more of itself, and carries on from where the video is. It
+ * starts loading at once, and the tap that answers "Play with sound?" is what lets a phone play
+ * it (some only start a video from a tap). iPhones fetch none of it before it plays, so NOW
+ * LOADING shows until its first frames arrive. Past the video's end, its title screen goes round
+ * again while the music plays on.
  */
 export class TitleScene extends Phaser.Scene {
   private dialogue!: Dialogue;
-  private video!: HTMLVideoElement;
+  private video!: Video;
   private state: 'asking' | 'playing' | 'leaving' = 'asking';
   private t = 0; // where the intro is, in seconds: the video's time, then on through its title screen
   private shown = false; // the video has started showing
   private waiting = true; // the video is waiting for more of itself (and so is the music)
   private placed = '';
-  private refused?: Phaser.GameObjects.Text; // asking for a tap, the video having been refused
   private loader?: { text: Phaser.GameObjects.Text; bar: Phaser.GameObjects.Graphics; shown: number };
 
   constructor() {
@@ -48,39 +50,18 @@ export class TitleScene extends Phaser.Scene {
     this.waiting = true;
     this.placed = '';
     this.loader = undefined;
-    this.refused = undefined;
     this.cameras.main.setBackgroundColor('#000000');
 
-    const video = this.video = document.createElement('video');
-    Object.assign(video, { src: 'assets/intro/intro.mp4', muted: true, playsInline: true, preload: 'auto' });
-    Object.assign(video.style, { position: 'fixed', pointerEvents: 'none', opacity: '0', transition: 'opacity 0.6s' });
-    document.body.appendChild(video);
-
-    // Some phones (Chrome on an iPhone, any iPhone in Low Power Mode) only start a video from a
-    // tap or key press on this page. So every one starts it, and stops it again while the question
-    // is up: by the time it's answered, it's allowed to play. If it never was (inside the Game
-    // Boy, taps land on its buttons, not on here), the player is asked to tap the screen.
-    const fromTap = () => {
-      if (this.state === 'leaving' || (this.state === 'playing' && !this.refused)) return;
-      video.play().then(() => {
-        if (this.state === 'asking') video.pause();
-        else this.allowed();
-      }, () => {});
-    };
-    const taps = ['touchend', 'pointerup', 'click', 'keydown'];
-    for (const tap of taps) window.addEventListener(tap, fromTap, true);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      video.remove();
-      for (const tap of taps) window.removeEventListener(tap, fromTap, true);
-    });
+    const video = this.video = introVideo('assets/intro/intro.mp4');
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => video.remove());
 
     this.dialogue = new Dialogue(this);
     this.time.delayedCall(300, () => this.dialogue.ask(['Play with sound?'], ['YES', 'NO'], (choice) => {
       allowMusic(choice === 0);
       this.state = 'playing';
       this.loader = this.makeLoader();
-      video.currentTime = 0;
-      video.play().catch(() => this.refuse());
+      video.seek(0);
+      video.play();
     }));
   }
 
@@ -92,28 +73,27 @@ export class TitleScene extends Phaser.Scene {
     }
     if (this.state === 'leaving') return;
     const video = this.video;
+    const now = video.state();
     this.place();
+    // A browser that won't play it even so (an iPhone in Low Power Mode, say) skips the intro.
+    if (now.refused) return this.leave();
 
     // Until the video's end it keeps the time; past it, its title screen goes round again.
     const looping = this.t >= VIDEO_END - 0.1;
-    if (!looping) this.t = video.currentTime;
+    if (!looping) this.t = now.t;
     else {
       this.t += delta / 1000;
-      if (video.ended || video.currentTime >= VIDEO_END - 0.1) {
-        video.currentTime = BG;
-        video.play().catch(() => {});
-      }
+      if (now.ended || now.t >= VIDEO_END - 0.1) video.seek(BG);
     }
     if (this.t >= CYCLE) this.jump(0);
 
     // The music waits whenever the video does (not while its title screen goes round).
-    const waiting = !looping && (video.readyState < 3 || video.paused || video.seeking);
+    const waiting = !looping && now.waiting;
     if (waiting !== this.waiting) {
       this.waiting = waiting;
       if (waiting) stopMusic(0);
       else playMusic(this.t);
     }
-    if (this.refused && pressed.has('b')) return this.leave();
     if (!this.shown) return this.showLoading(waiting);
 
     if (pressed.has('a') || pressed.has('start')) {
@@ -126,8 +106,7 @@ export class TitleScene extends Phaser.Scene {
   /** Go to `at` seconds in: the video seeks, and the music follows once it has. */
   private jump(at: number) {
     this.t = at;
-    this.video.currentTime = at;
-    this.video.play().catch(() => {});
+    this.video.seek(at);
     if (!this.waiting) {
       this.waiting = true;
       stopMusic(0);
@@ -145,8 +124,7 @@ export class TitleScene extends Phaser.Scene {
   /** Fill the bar as the video's first seconds arrive, and hand over to it once it plays. */
   private showLoading(waiting: boolean) {
     const loader = this.loader!;
-    const video = this.video;
-    const got = video.buffered.length ? video.buffered.end(0) : 0;
+    const got = this.video.state().buffered;
     loader.shown += (Math.min(1, waiting ? got / 3 : 1) - loader.shown) * 0.2; // ease towards it
     const { bar } = loader;
     bar.clear();
@@ -159,21 +137,8 @@ export class TitleScene extends Phaser.Scene {
       bar.destroy();
       this.loader = undefined;
       this.shown = true;
-      video.style.opacity = '1';
+      this.video.show(true);
     }
-  }
-
-  /** The video wasn't allowed to start: ask for a tap on the screen, which is (B skips it). */
-  private refuse() {
-    if (this.state !== 'playing' || this.refused) return;
-    this.refused = this.add.text(120, 102, 'Tap the screen to watch\nor press B to skip', {
-      ...TEXT_STYLE, color: '#f8f8f8', align: 'center', shadow: { offsetX: 1, offsetY: 1, color: '#505058', fill: true },
-    }).setOrigin(0.5, 0);
-  }
-
-  private allowed() {
-    this.refused?.destroy();
-    this.refused = undefined;
   }
 
   /** Lay the video exactly over the canvas, however it's been scaled. */
@@ -182,13 +147,13 @@ export class TitleScene extends Phaser.Scene {
     const key = `${r.left},${r.top},${r.width},${r.height}`;
     if (key === this.placed) return;
     this.placed = key;
-    Object.assign(this.video.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    this.video.place(r);
   }
 
   private leave() {
     this.state = 'leaving';
     stopMusic(600);
-    this.video.style.opacity = '0';
+    this.video.show(false);
     this.time.delayedCall(700, () => this.scene.start('intro'));
   }
 }

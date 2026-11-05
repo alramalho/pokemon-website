@@ -1,9 +1,9 @@
 /**
- * The game's sounds and music, with no ties to the rest of the game, so the Game Boy page on
- * alexramalho.dev can load this same module from here (a build has it at the top as sound.js, see
- * vite.config.ts) and play them itself: on a phone, only the page that was tapped may make sound,
- * and the taps land on the Game Boy's buttons, not on the game. sound.ts and music.ts decide
- * which page plays them.
+ * The game's sounds, music and intro video, with no ties to the rest of the game, so the Game Boy
+ * page on alexramalho.dev can load this same module from here (a build has it at the top as
+ * sound.js, see vite.config.ts) and play them itself: on a phone, only the page that was tapped may
+ * make sound or start a video, and the taps land on the Game Boy's buttons, not on the game.
+ * sound.ts, music.ts and TitleScene decide which page plays them.
  *
  * The effects are synthesised with Web Audio in the spirit of the GBA's sound chip (square and
  * triangle waves, a little noise), so there are no audio files and nothing borrowed:
@@ -29,6 +29,7 @@ let silence: HTMLAudioElement | undefined;
  * wakes it fully on older WebKit.
  */
 export function unlockSound() {
+  latestVideo?.unlock();
   const session = (navigator as any).audioSession;
   if (session && session.type !== 'playback') session.type = 'playback';
   if (!silence) {
@@ -194,3 +195,120 @@ export const RECIPES: Record<Sound, (ac: AudioContext, out: AudioNode) => void> 
     tone(ac, out, 'triangle', 523.25, 523.25, 1.3, 0.8, 0.25);
   },
 };
+
+/** What the intro video is doing, for the game to keep time by. */
+export interface VideoState { t: number; waiting: boolean; ended: boolean; buffered: number; refused: boolean }
+export interface Rect { left: number; top: number; width: number; height: number }
+
+let latestVideo: IntroVideo | undefined;
+
+/**
+ * The intro's video (TitleScene): a <video> laid over the game's screen. Phones only start a video
+ * from a tap on its own page, so every tap (unlockSound) starts it, and stops it again until it's
+ * wanted: by the time the player has answered "Play with sound?", it's allowed to play.
+ */
+export class IntroVideo {
+  readonly el: HTMLVideoElement;
+  private wanted = false;
+  private refused = false;
+
+  constructor(src: string) {
+    const el = this.el = document.createElement('video');
+    Object.assign(el, { src, muted: true, playsInline: true, preload: 'auto' });
+    el.setAttribute('playsinline', '');
+    el.setAttribute('muted', '');
+    Object.assign(el.style, { position: 'fixed', pointerEvents: 'none', opacity: '0', transition: 'opacity 0.6s', zIndex: '5' });
+    document.body.appendChild(el);
+    latestVideo = this;
+  }
+
+  /** From a tap: start it, so it may play later, and stop it again unless it's wanted already. */
+  unlock() {
+    if (this.wanted && !this.el.paused) return;
+    this.el.play().then(() => {
+      this.refused = false;
+      if (!this.wanted) this.el.pause();
+    }, () => {});
+  }
+
+  play() {
+    this.wanted = true;
+    this.el.play().then(() => { this.refused = false; }, () => { this.refused = true; });
+  }
+
+  seek(t: number) {
+    this.el.currentTime = t;
+    if (this.wanted) this.play();
+  }
+
+  show(on: boolean) {
+    this.el.style.opacity = on ? '1' : '0';
+  }
+
+  place(r: Rect) {
+    Object.assign(this.el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  }
+
+  remove() {
+    this.wanted = false;
+    this.el.pause();
+    this.el.remove();
+    if (latestVideo === this) latestVideo = undefined;
+  }
+
+  state(): VideoState {
+    const v = this.el;
+    return {
+      t: v.currentTime,
+      waiting: v.readyState < 3 || v.paused || v.seeking,
+      ended: v.ended,
+      buffered: v.buffered.length ? v.buffered.end(0) : 0,
+      refused: this.refused,
+    };
+  }
+}
+
+let hosted: IntroVideo | undefined;
+let inner: Rect | undefined; // where the game's screen is in the game's iframe
+let ticking = 0;
+
+/**
+ * The Game Boy page's side of the intro video: the game sends { kind: 'video', method, args }
+ * (load, play, seek, show, place, remove), and gets the video's state back every frame through
+ * `reply`. `frame` says where the game's iframe is on the page.
+ */
+export function videoCommand(message: { method: string; args?: unknown[] }, frame: () => DOMRect,
+  reply: (state: VideoState | null) => void) {
+  const arg = message.args?.[0];
+  if (message.method === 'load') {
+    const src = new URL(String(arg), location.href).href;
+    if (!hosted || hosted.el.src !== src) {
+      hosted?.remove();
+      hosted = new IntroVideo(src);
+    }
+    cancelAnimationFrame(ticking);
+    const tick = () => {
+      if (!hosted) return;
+      if (inner) {
+        const f = frame();
+        hosted.place({ left: f.left + inner.left, top: f.top + inner.top, width: inner.width, height: inner.height });
+      }
+      reply(hosted.state());
+      ticking = requestAnimationFrame(tick);
+    };
+    tick();
+    return;
+  }
+  if (!hosted) return;
+  if (message.method === 'play') hosted.play();
+  if (message.method === 'seek') hosted.seek(Number(arg) || 0);
+  if (message.method === 'show') hosted.show(!!arg);
+  if (message.method === 'place') inner = arg as Rect;
+  if (message.method === 'remove') {
+    cancelAnimationFrame(ticking);
+    hosted.remove();
+    hosted = undefined;
+    inner = undefined;
+    reply(null);
+  }
+}
