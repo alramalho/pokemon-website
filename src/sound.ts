@@ -1,5 +1,5 @@
 /**
- * Sound effects (the recipes are in audio.ts). Inside the Game Boy on alexramalho.dev the page
+ * Sound effects (Emerald's own, played by audio.ts). Inside the Game Boy on alexramalho.dev the page
  * around the game plays them, with that same module loaded from here: on a phone, only the page
  * that was tapped may make sound, and the taps land on the Game Boy's buttons, not on the game.
  */
