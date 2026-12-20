@@ -168,6 +168,13 @@ function setTime(media: HTMLMediaElement, at: number) {
   }
 }
 
+let font: Promise<unknown> | undefined;
+function loadFont() {
+  font ??= new FontFace('Emerald', `url(${new URL('/assets/emerald/pokemon-emerald-pro.ttf', import.meta.url)})`)
+    .load().then((face) => document.fonts.add(face)).catch(() => {});
+  return font;
+}
+
 let latestVideo: IntroVideo | undefined;
 
 /**
@@ -181,6 +188,9 @@ export class IntroVideo {
   readonly el: HTMLVideoElement;
   readonly musicSrc?: string;
   private readonly audio?: HTMLAudioElement;
+  private readonly hintWrap: HTMLDivElement;
+  private readonly hintPill: HTMLDivElement;
+  private hintTimer = 0;
   private wanted = false;
   private withSound = false;
   private playing = false;
@@ -205,6 +215,22 @@ export class IntroVideo {
     el.setAttribute('muted', '');
     Object.assign(el.style, { position: 'fixed', pointerEvents: 'none', opacity: '0', transition: 'opacity 0.6s', zIndex: '5' });
     document.body.appendChild(el);
+    const hintWrap = this.hintWrap = document.createElement('div');
+    Object.assign(hintWrap.style, {
+      position: 'fixed', pointerEvents: 'none', zIndex: '6',
+      display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+      boxSizing: 'border-box', paddingBottom: '4%',
+    });
+    const hintPill = this.hintPill = document.createElement('div');
+    Object.assign(hintPill.style, {
+      opacity: '0', transition: 'opacity 0.35s ease',
+      background: 'rgba(16, 16, 24, 0.72)', color: '#f0f0f8',
+      fontFamily: 'Emerald, monospace', lineHeight: '1.15', textAlign: 'center',
+      textShadow: '1px 1px 0 #101018', maxWidth: '92%',
+      borderRadius: '4px', WebkitFontSmoothing: 'none',
+    });
+    hintWrap.appendChild(hintPill);
+    document.body.appendChild(hintWrap);
     for (const ev of ['loadedmetadata', 'canplay', 'canplaythrough', 'seeked', 'waiting', 'stalled']) {
       el.addEventListener(ev, this.onMedia);
     }
@@ -290,6 +316,7 @@ export class IntroVideo {
   /** Fade the music out over `ms` before leaving the scene. */
   fadeOut(ms: number) {
     this.fading = true;
+    this.hint(null);
     cancelAnimationFrame(this.fadeFrame);
     const a = this.audio;
     if (!a || a.paused) return;
@@ -309,13 +336,40 @@ export class IntroVideo {
 
   show(on: boolean) {
     this.el.style.opacity = on ? '1' : '0';
+    if (!on) this.hint(null);
+  }
+
+  /** Show a gentle message over the bottom of the intro video, then fade it back out. */
+  hint(text: string | null) {
+    window.clearTimeout(this.hintTimer);
+    this.hintTimer = 0;
+    if (!text) {
+      this.hintPill.style.opacity = '0';
+      return;
+    }
+    void loadFont();
+    this.hintPill.textContent = text;
+    this.hintPill.style.opacity = '1';
+    this.hintTimer = window.setTimeout(() => {
+      this.hintPill.style.opacity = '0';
+      this.hintTimer = 0;
+    }, 2800);
   }
 
   place(r: Rect) {
-    Object.assign(this.el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    const box = { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` };
+    Object.assign(this.el.style, box);
+    Object.assign(this.hintWrap.style, box);
+    const scale = r.width / 240;
+    Object.assign(this.hintPill.style, {
+      fontSize: `${Math.max(11, Math.round(13 * scale))}px`,
+      padding: `${Math.max(3, Math.round(3 * scale))}px ${Math.max(6, Math.round(7 * scale))}px`,
+      borderRadius: `${Math.max(3, Math.round(3 * scale))}px`,
+    });
   }
 
   remove() {
+    window.clearTimeout(this.hintTimer);
     cancelAnimationFrame(this.fadeFrame);
     this.wanted = false;
     this.playing = false;
@@ -327,6 +381,7 @@ export class IntroVideo {
     this.audio?.removeEventListener('error', this.onAudioError);
     this.el.pause();
     this.el.remove();
+    this.hintWrap.remove();
     this.audio?.pause();
     if (latestVideo === this) latestVideo = undefined;
   }
@@ -510,6 +565,7 @@ export function videoCommand(message: { method: string; args?: unknown[] }, fram
   if (message.method === 'loopVideo') hosted.loopVideo(Number(arg) || 0);
   if (message.method === 'fadeOut') hosted.fadeOut(Number(arg) || 0);
   if (message.method === 'show') hosted.show(!!arg);
+  if (message.method === 'hint') hosted.hint(typeof arg === 'string' ? arg : null);
   if (message.method === 'place') inner = arg as Rect;
   if (message.method === 'remove') {
     cancelAnimationFrame(ticking);

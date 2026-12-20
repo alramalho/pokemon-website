@@ -14,6 +14,7 @@ export interface Video {
   loopVideo(t: number): void;
   fadeOut(ms: number): void;
   show(on: boolean): void;
+  hint(text: string | null): void;
   place(r: Rect): void;
   remove(): void;
   state(): VideoState;
@@ -43,6 +44,7 @@ class OnPage implements Video {
   loopVideo(t: number) { this.seeking = { t, loop: true }; this.send('loopVideo', t); }
   fadeOut(ms: number) { this.send('fadeOut', ms); }
   show(on: boolean) { this.send('show', on); }
+  hint(text: string | null) { this.send('hint', text); }
   place(r: Rect) { this.send('place', { left: r.left, top: r.top, width: r.width, height: r.height }); }
 
   remove() {

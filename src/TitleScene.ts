@@ -9,6 +9,8 @@ const BG = 3670 / 59.7275; // the title screen proper, with PRESS START
 const VIDEO_END = 4267 / 59.7275; // the video's last frame; its title screen loops from BG
 const CYCLE = 152.6; // the music's end: then the intro starts over, as on the GBA
 const BUFFER_GOAL = 2; // seconds buffered on both video and audio for the NOW LOADING bar
+const MASH_WINDOW_MS = 2500; // window for detecting impatient button mashing during the intro
+const MASH_PRESSES = 3;
 
 /**
  * The first thing the game shows: a Pokémon-style "Play with sound?", then our version of
@@ -31,6 +33,8 @@ export class TitleScene extends Phaser.Scene {
   private looping = false; // past VIDEO_END: title screen loops while music continues to CYCLE
   private placed = '';
   private loader?: { text: Phaser.GameObjects.Text; bar: Phaser.GameObjects.Graphics; shown: number };
+  private pressTimes: number[] = [];
+  private hinted = false;
 
   constructor() {
     super('title');
@@ -47,6 +51,8 @@ export class TitleScene extends Phaser.Scene {
     this.looping = false;
     this.placed = '';
     this.loader = undefined;
+    this.pressTimes = [];
+    this.hinted = false;
     this.cameras.main.setBackgroundColor('#000000');
 
     const video = this.video = introVideo('assets/intro/intro.mp4', 'assets/intro/intro-music.m4a');
@@ -88,7 +94,26 @@ export class TitleScene extends Phaser.Scene {
 
     if (!this.shown) return this.showLoading(now.waiting, now.buffered);
 
-    if (this.t >= BG && (pressed.has('a') || pressed.has('start'))) {
+    if (this.t < BG) {
+      if (pressed.size > 0) {
+        const at = performance.now();
+        this.pressTimes.push(at);
+        this.pressTimes = this.pressTimes.filter((ts) => at - ts <= MASH_WINDOW_MS);
+        if (this.pressTimes.length >= MASH_PRESSES) {
+          this.hinted = true;
+          video.hint('be patient (this is just an intro)');
+        }
+      }
+      return;
+    }
+
+    if (this.hinted) {
+      this.hinted = false;
+      this.pressTimes = [];
+      video.hint(null);
+    }
+
+    if (pressed.has('a') || pressed.has('start')) {
       this.leave();
     }
   }
