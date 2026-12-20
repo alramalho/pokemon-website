@@ -128,49 +128,183 @@ export function stopMusic(ms: number) {
   step();
 }
 
-/** What the intro video is doing, for the game to keep time by. */
-export interface VideoState { t: number; waiting: boolean; ended: boolean; buffered: number; refused: boolean }
+/** What the intro video (and its synced music) is doing, for the game to keep time by. */
+export interface VideoState {
+  t: number;
+  waiting: boolean;
+  ended: boolean;
+  buffered: number;
+  refused: boolean;
+  musicT?: number;
+  musicEnded?: boolean;
+}
 export interface Rect { left: number; top: number; width: number; height: number }
+
+const BUFFER_AHEAD = 2; // seconds to buffer on both video and audio before starting/resuming
+const BUFFER_WAIT_MS = 1500; // fallback if a mobile browser caps paused buffering below BUFFER_AHEAD
+const DRIFT_SOFT = 0.05; // seconds: gently nudge muted video playbackRate to stay locked to audio
+const DRIFT_HARD = 0.35; // seconds: snap muted video to audio if drift grows large (e.g. tab switch)
+
+const isAbort = (err: unknown) => (err as { name?: string } | null)?.name === 'AbortError';
+
+function bufferedAhead(media: HTMLMediaElement, at: number): number {
+  const b = media.buffered;
+  for (let i = 0; i < b.length; i++) {
+    if (b.start(i) <= at + 0.25 && b.end(i) >= at) return Math.max(0, b.end(i) - at);
+  }
+  return 0;
+}
+
+function hasEnoughBuffer(media: HTMLMediaElement, at: number): boolean {
+  if (media.seeking || media.readyState < 3) return false;
+  if (media.readyState >= 4) return true;
+  const remaining = Number.isFinite(media.duration) ? Math.max(0, media.duration - at) : BUFFER_AHEAD;
+  return bufferedAhead(media, at) >= Math.min(BUFFER_AHEAD, Math.max(0.25, remaining - 0.1));
+}
+
+function setTime(media: HTMLMediaElement, at: number) {
+  if (media.readyState >= 1 && Math.abs(media.currentTime - at) > 0.03) {
+    media.currentTime = at;
+  }
+}
 
 let latestVideo: IntroVideo | undefined;
 
 /**
- * The intro's video (TitleScene): a <video> laid over the game's screen. Phones only start a video
- * from a tap on its own page, so every tap (unlockSound) starts it, and stops it again until it's
- * wanted: by the time the player has answered "Play with sound?", it's allowed to play.
+ * The intro's video and companion music (TitleScene): a <video> laid over the game's screen and
+ * an <audio> kept in lockstep with it. Both preload together from the start, unlock on the first
+ * tap (phones only allow playback from a tap on the page), buffer until both are ready at the
+ * target timestamp before playing, pause together on any stall, and correct A/V drift by nudging
+ * the muted video's playbackRate to match the audio clock.
  */
 export class IntroVideo {
   readonly el: HTMLVideoElement;
+  readonly musicSrc?: string;
+  private readonly audio?: HTMLAudioElement;
   private wanted = false;
+  private withSound = false;
+  private playing = false;
+  private looping = false;
+  private fading = false;
+  private fadeFrame = 0;
+  private target = 0;
+  private readySince = 0;
+  private startedAt = 0;
   private refused = false;
+  private audioFailed = false;
+  private videoUnlocked = false;
+  private audioUnlocked = false;
+  private readonly onMedia = () => this.sync();
+  private readonly onAudioError = () => { this.audioFailed = true; this.sync(); };
 
-  constructor(src: string) {
+  constructor(src: string, musicSrc?: string) {
+    this.musicSrc = musicSrc;
     const el = this.el = document.createElement('video');
     Object.assign(el, { src, muted: true, playsInline: true, preload: 'auto' });
     el.setAttribute('playsinline', '');
     el.setAttribute('muted', '');
     Object.assign(el.style, { position: 'fixed', pointerEvents: 'none', opacity: '0', transition: 'opacity 0.6s', zIndex: '5' });
     document.body.appendChild(el);
+    for (const ev of ['loadedmetadata', 'canplay', 'canplaythrough', 'seeked', 'waiting', 'stalled']) {
+      el.addEventListener(ev, this.onMedia);
+    }
+    if (musicSrc) {
+      const a = this.audio = new Audio(musicSrc);
+      a.preload = 'auto';
+      a.setAttribute('playsinline', '');
+      for (const ev of ['loadedmetadata', 'canplay', 'canplaythrough', 'seeked', 'waiting', 'stalled']) {
+        a.addEventListener(ev, this.onMedia);
+      }
+      a.addEventListener('error', this.onAudioError);
+    }
     latestVideo = this;
   }
 
-  /** From a tap: start it, so it may play later, and stop it again unless it's wanted already. */
+  /** From a tap: unlock both elements so phones allow playback and begin fetching at t = 0. */
   unlock() {
-    if (this.wanted && !this.el.paused) return;
-    this.el.play().then(() => {
-      this.refused = false;
-      if (!this.wanted) this.el.pause();
-    }, () => {});
+    if (this.fading) return;
+    if (!this.videoUnlocked && !this.playing && this.el.paused) {
+      this.el.play().then(() => {
+        this.refused = false;
+        this.videoUnlocked = true;
+        if (!this.playing) {
+          this.el.pause();
+          setTime(this.el, this.target);
+        }
+        this.sync();
+      }, () => {});
+    }
+    const a = this.audio;
+    if (a && !this.audioUnlocked && !this.audioFailed && !this.playing && a.paused && (!this.wanted || this.withSound)) {
+      // First 3.5s of intro-music.m4a is silence, and volume = 0 silences desktop during unlock.
+      a.volume = 0;
+      a.play().then(() => {
+        this.audioUnlocked = true;
+        if (!this.playing) {
+          a.pause();
+          setTime(a, this.target);
+        }
+        this.sync();
+      }, () => {});
+    }
   }
 
-  play() {
+  play(withSound = false) {
+    cancelAnimationFrame(this.fadeFrame);
+    this.fading = false;
     this.wanted = true;
-    this.el.play().then(() => { this.refused = false; }, () => { this.refused = true; });
+    this.withSound = withSound;
+    this.looping = false;
+    this.playing = false;
+    this.target = 0;
+    this.readySince = 0;
+    this.el.playbackRate = 1;
+    if (!withSound && this.audio && !this.audio.paused) this.audio.pause();
+    this.sync();
   }
 
   seek(t: number) {
-    this.el.currentTime = t;
-    if (this.wanted) this.play();
+    this.looping = false;
+    this.target = t;
+    this.playing = false;
+    this.readySince = 0;
+    this.el.playbackRate = 1;
+    if (!this.el.paused) this.el.pause();
+    setTime(this.el, t);
+    const a = this.useAudio();
+    if (a) {
+      if (!a.paused) a.pause();
+      setTime(a, t);
+    }
+    if (this.wanted) this.sync();
+  }
+
+  /** Loop only the video (title screen) while letting the music continue uninterrupted. */
+  loopVideo(t: number) {
+    this.looping = true;
+    this.el.playbackRate = 1;
+    setTime(this.el, t);
+    if (this.wanted && !this.fading) this.startMedia(this.el, false);
+  }
+
+  /** Fade the music out over `ms` before leaving the scene. */
+  fadeOut(ms: number) {
+    this.fading = true;
+    cancelAnimationFrame(this.fadeFrame);
+    const a = this.audio;
+    if (!a || a.paused) return;
+    if (ms <= 0) {
+      a.pause();
+      return;
+    }
+    const from = a.volume, start = performance.now();
+    const step = () => {
+      const k = Math.min(1, (performance.now() - start) / ms);
+      a.volume = from * (1 - k);
+      if (k < 1) this.fadeFrame = requestAnimationFrame(step);
+      else a.pause();
+    };
+    step();
   }
 
   show(on: boolean) {
@@ -182,20 +316,156 @@ export class IntroVideo {
   }
 
   remove() {
+    cancelAnimationFrame(this.fadeFrame);
     this.wanted = false;
+    this.playing = false;
+    this.fading = true;
+    for (const ev of ['loadedmetadata', 'canplay', 'canplaythrough', 'seeked', 'waiting', 'stalled']) {
+      this.el.removeEventListener(ev, this.onMedia);
+      this.audio?.removeEventListener(ev, this.onMedia);
+    }
+    this.audio?.removeEventListener('error', this.onAudioError);
     this.el.pause();
     this.el.remove();
+    this.audio?.pause();
     if (latestVideo === this) latestVideo = undefined;
   }
 
-  state(): VideoState {
+  private useAudio(): HTMLAudioElement | undefined {
+    return this.withSound && !this.audioFailed ? this.audio : undefined;
+  }
+
+  private startMedia(media: HTMLMediaElement, isAudio: boolean) {
+    media.play().then(() => {
+      if (isAudio) this.audioUnlocked = true;
+      else { this.refused = false; this.videoUnlocked = true; }
+      if (!this.playing) this.sync();
+    }, (err) => {
+      if (isAbort(err)) return;
+      if (isAudio) {
+        this.audioFailed = true;
+        this.sync();
+      } else {
+        this.refused = true;
+      }
+    });
+  }
+
+  private sync() {
+    if (!this.wanted || this.fading) return;
     const v = this.el;
+    const a = this.useAudio();
+
+    if (this.looping) {
+      if (v.playbackRate !== 1) v.playbackRate = 1;
+      if (v.paused && !v.ended && !this.refused) this.startMedia(v, false);
+      if (a && a.paused && !a.ended && a.readyState >= 3) {
+        a.volume = 1;
+        this.startMedia(a, true);
+      }
+      return;
+    }
+
+    if (!this.playing) {
+      if (!v.seeking) setTime(v, this.target);
+      if (a && !a.seeking) setTime(a, this.target);
+
+      const vAtTarget = !v.seeking && v.readyState >= 2 && Math.abs(v.currentTime - this.target) <= 0.25;
+      const aAtTarget = !a || (!a.seeking && a.readyState >= 2 && Math.abs(a.currentTime - this.target) <= 0.25);
+      const vBuffered = vAtTarget && hasEnoughBuffer(v, this.target);
+      const aBuffered = !a || (aAtTarget && hasEnoughBuffer(a, this.target));
+
+      if (vAtTarget && aAtTarget) {
+        if (!this.readySince) this.readySince = performance.now();
+      } else {
+        this.readySince = 0;
+      }
+      const timedOut = this.readySince > 0 && performance.now() - this.readySince >= BUFFER_WAIT_MS;
+
+      if ((vBuffered && aBuffered) || (vAtTarget && aAtTarget && timedOut)) {
+        setTime(v, this.target);
+        v.playbackRate = 1;
+        if (a) {
+          setTime(a, this.target);
+          a.volume = 1;
+        }
+        this.playing = true;
+        this.readySince = 0;
+        this.startedAt = performance.now();
+        this.startMedia(v, false);
+        if (a) this.startMedia(a, true);
+        return;
+      }
+
+      // Hold whichever stream is already buffered at `target`; coax any unstarted stream (iOS).
+      if (v.readyState >= 2 || (!v.paused && v.currentTime > this.target + 0.03)) {
+        if (!v.paused) v.pause();
+        if (!v.seeking) setTime(v, this.target);
+      } else if (v.readyState < 2 && v.paused && !v.seeking && !this.refused) {
+        this.startMedia(v, false);
+      }
+
+      if (a) {
+        if (a.readyState >= 2 || (!a.paused && a.currentTime > this.target + 0.03)) {
+          if (!a.paused) a.pause();
+          if (!a.seeking) setTime(a, this.target);
+        } else if (a.readyState < 2 && a.paused && !a.seeking && !this.audioFailed) {
+          a.volume = 0;
+          this.startMedia(a, true);
+        }
+      }
+      return;
+    }
+
+    // Actively playing: pause both and re-buffer if either stream stalls.
+    const minReady = performance.now() - this.startedAt < 500 ? 2 : 3;
+    const vStalled = !v.ended && (v.seeking || v.readyState < minReady);
+    const aStalled = !!a && !a.ended && (a.seeking || a.readyState < minReady);
+    if (vStalled || aStalled) {
+      this.target = vStalled ? v.currentTime : a!.currentTime;
+      this.playing = false;
+      this.readySince = 0;
+      v.playbackRate = 1;
+      if (!vStalled && !v.paused) {
+        v.pause();
+        setTime(v, this.target);
+      }
+      if (a && !aStalled && !a.paused) {
+        a.pause();
+        setTime(a, this.target);
+      }
+      return;
+    }
+
+    // Keep the muted video locked to the audio clock so A/V drift never accumulates.
+    if (a && !a.paused && !a.ended && !v.paused && !v.ended) {
+      const drift = v.currentTime - a.currentTime;
+      if (Math.abs(drift) > DRIFT_HARD) {
+        v.currentTime = a.currentTime;
+        v.playbackRate = 1;
+      } else if (Math.abs(drift) > DRIFT_SOFT) {
+        v.playbackRate = 1 - Math.max(-0.08, Math.min(0.08, drift * 0.5));
+      } else if (v.playbackRate !== 1) {
+        v.playbackRate = 1;
+      }
+    }
+  }
+
+  state(): VideoState {
+    this.sync();
+    const v = this.el;
+    const a = this.useAudio();
+    const at = this.playing ? v.currentTime : this.target;
+    const vBuf = v.readyState >= 4 ? BUFFER_AHEAD : bufferedAhead(v, at);
+    const aBuf = !a ? BUFFER_AHEAD : a.readyState >= 4 ? BUFFER_AHEAD : bufferedAhead(a, at);
     return {
-      t: v.currentTime,
-      waiting: v.readyState < 3 || v.paused || v.seeking,
+      t: this.playing || this.looping ? v.currentTime : this.target,
+      waiting: !this.looping && (!this.playing || v.readyState < 2 || v.paused || v.seeking || (!!a && (a.readyState < 2 || a.paused || a.seeking))),
       ended: v.ended,
-      buffered: v.buffered.length ? v.buffered.end(0) : 0,
+      buffered: Math.min(vBuf, aBuf),
       refused: this.refused,
+      musicT: a ? a.currentTime : undefined,
+      musicEnded: a ? a.ended : undefined,
     };
   }
 }
@@ -206,17 +476,20 @@ let ticking = 0;
 
 /**
  * The Game Boy page's side of the intro video: the game sends { kind: 'video', method, args }
- * (load, play, seek, show, place, remove), and gets the video's state back every frame through
- * `reply`. `frame` says where the game's iframe is on the page.
+ * (load, play, seek, loopVideo, fadeOut, show, place, remove), and gets the video's state back
+ * every frame through `reply`. `frame` says where the game's iframe is on the page.
  */
 export function videoCommand(message: { method: string; args?: unknown[] }, frame: () => DOMRect,
   reply: (state: VideoState | null) => void) {
   const arg = message.args?.[0];
   if (message.method === 'load') {
     const src = new URL(String(arg), location.href).href;
-    if (!hosted || hosted.el.src !== src) {
+    const rawMusic = message.args?.[1];
+    const musicUrl = typeof rawMusic === 'string' ? new URL(rawMusic, location.href).href : undefined;
+    const safeMusic = musicUrl && new URL(musicUrl).origin === new URL(src).origin ? musicUrl : undefined;
+    if (!hosted || hosted.el.src !== src || hosted.musicSrc !== safeMusic) {
       hosted?.remove();
-      hosted = new IntroVideo(src);
+      hosted = new IntroVideo(src, safeMusic);
     }
     cancelAnimationFrame(ticking);
     const tick = () => {
@@ -232,8 +505,10 @@ export function videoCommand(message: { method: string; args?: unknown[] }, fram
     return;
   }
   if (!hosted) return;
-  if (message.method === 'play') hosted.play();
+  if (message.method === 'play') hosted.play(!!arg);
   if (message.method === 'seek') hosted.seek(Number(arg) || 0);
+  if (message.method === 'loopVideo') hosted.loopVideo(Number(arg) || 0);
+  if (message.method === 'fadeOut') hosted.fadeOut(Number(arg) || 0);
   if (message.method === 'show') hosted.show(!!arg);
   if (message.method === 'place') inner = arg as Rect;
   if (message.method === 'remove') {

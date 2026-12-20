@@ -9,33 +9,39 @@ import { EMBEDDED } from './controls';
 import { AUDIO_MODULE } from './sound';
 
 export interface Video {
-  play(): void;
+  play(withSound: boolean): void;
   seek(t: number): void;
+  loopVideo(t: number): void;
+  fadeOut(ms: number): void;
   show(on: boolean): void;
   place(r: Rect): void;
   remove(): void;
   state(): VideoState;
 }
 
-export function introVideo(src: string): Video {
-  return EMBEDDED ? new OnPage(new URL(src, location.href).href) : new IntroVideo(src);
+export function introVideo(src: string, musicSrc?: string): Video {
+  const videoUrl = new URL(src, location.href).href;
+  const musicUrl = musicSrc ? new URL(musicSrc, location.href).href : undefined;
+  return EMBEDDED ? new OnPage(videoUrl, musicUrl) : new IntroVideo(videoUrl, musicUrl);
 }
 
-/** The video on the Game Boy page: commands go there, its state comes back every frame. */
+/** The video (and its synced music) on the Game Boy page: commands go there, state comes back every frame. */
 class OnPage implements Video {
   private last: VideoState = { t: 0, waiting: true, ended: false, buffered: 0, refused: false };
-  private seeking?: number; // a seek the page hasn't caught up with yet
+  private seeking?: { t: number; loop: boolean }; // a seek the page hasn't caught up with yet
   private readonly listen = (event: MessageEvent) => {
     if (event.source === window.parent && event.data?.kind === 'video-state' && event.data.state) this.last = event.data.state;
   };
 
-  constructor(src: string) {
+  constructor(src: string, musicSrc?: string) {
     window.addEventListener('message', this.listen);
-    this.send('load', src);
+    this.send('load', src, musicSrc);
   }
 
-  play() { this.send('play'); }
-  seek(t: number) { this.seeking = t; this.send('seek', t); }
+  play(withSound: boolean) { this.seeking = undefined; this.send('play', withSound); }
+  seek(t: number) { this.seeking = { t, loop: false }; this.send('seek', t); }
+  loopVideo(t: number) { this.seeking = { t, loop: true }; this.send('loopVideo', t); }
+  fadeOut(ms: number) { this.send('fadeOut', ms); }
   show(on: boolean) { this.send('show', on); }
   place(r: Rect) { this.send('place', { left: r.left, top: r.top, width: r.width, height: r.height }); }
 
@@ -46,7 +52,9 @@ class OnPage implements Video {
 
   state(): VideoState {
     if (this.seeking !== undefined) {
-      if (Math.abs(this.last.t - this.seeking) > 0.5) return { ...this.last, t: this.seeking, waiting: true };
+      if (Math.abs(this.last.t - this.seeking.t) > 0.5 || this.last.ended) {
+        return { ...this.last, t: this.seeking.t, ended: false, waiting: !this.seeking.loop };
+      }
       this.seeking = undefined;
     }
     return this.last;
