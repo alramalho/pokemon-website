@@ -5,7 +5,7 @@
 <h1 align="center">alexramalho.dev — the game</h1>
 
 <p align="center">
-  A Pokémon Emerald–inspired portfolio game at <a href="https://alexramalho.dev">alexramalho.dev</a>.<br />
+  A Pokémon Emerald–inspired portfolio game at <a href="https://alexramalho.dev">alexramalho.dev</a> (standalone engine at <a href="https://pokemon.alexramalho.dev">pokemon.alexramalho.dev</a>).<br />
   Plays inside the Game Boy SP from <a href="https://github.com/alramalho/gameboy-website">gameboy-website</a>.
 </p>
 
